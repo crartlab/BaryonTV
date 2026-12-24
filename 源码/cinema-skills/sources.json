@@ -1,0 +1,98 @@
+{
+  "camera-framing": {
+    "repository": "DenisHumen/cinema-skills",
+    "commit": "cb163e2e4f806b8fd64faad5229dc71a7c08a6e1",
+    "upstream": "skills/cinematography/camera-framing/SKILL.md",
+    "document": "cinema-skills/DenisHumen/camera-framing/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/DenisHumen/LICENSE"
+  },
+  "camera-lens-and-movement": {
+    "repository": "DenisHumen/cinema-skills",
+    "commit": "cb163e2e4f806b8fd64faad5229dc71a7c08a6e1",
+    "upstream": "skills/cinematography/camera-lens-and-movement/SKILL.md",
+    "document": "cinema-skills/DenisHumen/camera-lens-and-movement/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/DenisHumen/LICENSE"
+  },
+  "camera-lighting": {
+    "repository": "DenisHumen/cinema-skills",
+    "commit": "cb163e2e4f806b8fd64faad5229dc71a7c08a6e1",
+    "upstream": "skills/cinematography/camera-lighting/SKILL.md",
+    "document": "cinema-skills/DenisHumen/camera-lighting/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/DenisHumen/LICENSE"
+  },
+  "direct-performance": {
+    "repository": "DenisHumen/cinema-skills",
+    "commit": "cb163e2e4f806b8fd64faad5229dc71a7c08a6e1",
+    "upstream": "skills/directing/direct-performance/SKILL.md",
+    "document": "cinema-skills/DenisHumen/direct-performance/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/DenisHumen/LICENSE"
+  },
+  "direct-scene-breakdown": {
+    "repository": "DenisHumen/cinema-skills",
+    "commit": "cb163e2e4f806b8fd64faad5229dc71a7c08a6e1",
+    "upstream": "skills/directing/direct-scene-breakdown/SKILL.md",
+    "document": "cinema-skills/DenisHumen/direct-scene-breakdown/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/DenisHumen/LICENSE"
+  },
+  "character-location-prop-bible": {
+    "repository": "0xhughs/director-skills",
+    "commit": "35ca0a2b4cd55b0668aa9ea0f40273324b774bb4",
+    "upstream": "skills/character-location-prop-bible/SKILL.md",
+    "document": "cinema-skills/0xhughs/character-location-prop-bible/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/0xhughs/LICENSE"
+  },
+  "shotlist-and-visual-breakdown": {
+    "repository": "0xhughs/director-skills",
+    "commit": "35ca0a2b4cd55b0668aa9ea0f40273324b774bb4",
+    "upstream": "skills/shotlist-and-visual-breakdown/SKILL.md",
+    "document": "cinema-skills/0xhughs/shotlist-and-visual-breakdown/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/0xhughs/LICENSE"
+  },
+  "cinematic-video-prompting": {
+    "repository": "0xhughs/director-skills",
+    "commit": "35ca0a2b4cd55b0668aa9ea0f40273324b774bb4",
+    "upstream": "skills/cinematic-video-prompting/SKILL.md",
+    "document": "cinema-skills/0xhughs/cinematic-video-prompting/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/0xhughs/LICENSE"
+  },
+  "color-script": {
+    "repository": "Benitoow/cinema-skills",
+    "commit": "b3d96caaf90729f086ce8bfa96654f40fd98e4e5",
+    "upstream": "skills/color-script/SKILL.md",
+    "document": "cinema-skills/Benitoow/color-script/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/Benitoow/LICENSE"
+  },
+  "cut-list": {
+    "repository": "Benitoow/cinema-skills",
+    "commit": "b3d96caaf90729f086ce8bfa96654f40fd98e4e5",
+    "upstream": "skills/cut-list/SKILL.md",
+    "document": "cinema-skills/Benitoow/cut-list/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/Benitoow/LICENSE"
+  },
+  "ecommerce-product-photography": {
+    "repository": "fal-ai-community/skills",
+    "commit": "e3419a0ee8942cdd178dcb3aebee9b24e5f34a3f",
+    "upstream": "skills/ecommerce-product-photography/SKILL.md",
+    "document": "cinema-skills/fal-ai-community/ecommerce-product-photography/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/fal-ai-community/LICENSE"
+  },
+  "cinematography": {
+    "repository": "fal-ai-community/skills",
+    "commit": "e3419a0ee8942cdd178dcb3aebee9b24e5f34a3f",
+    "upstream": "skills/cinematography/SKILL.md",
+    "document": "cinema-skills/fal-ai-community/cinematography/SKILL.md",
+    "license": "MIT",
+    "licenseFile": "cinema-skills/fal-ai-community/LICENSE"
+  }
+}

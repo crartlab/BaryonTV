@@ -1,0 +1,439 @@
+/* The WK view composites the interactive cards over the Metal document layer. */
+html.metalWorkspace, html.metalWorkspace body, html.metalWorkspace #stage { background: transparent }
+.metalWorkspace #canvasGrid { visibility: hidden }
+.metalWorkspace .rel path:not(.pending) { display: none }
+.metalOverview .card > *, .metalOverview .card:empty::before { visibility: hidden }
+.metalOverview .card:focus-within > .nodeTools { visibility: visible }
+.metalOverview .card { outline: none }
+/* CSS also draws the live connection being pulled from a socket. */
+.rel path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: .96px;
+  stroke-linecap: round;
+  stroke-dasharray: 1.9 4.1;
+}
+.rel path.highlight, .rel path.pending { stroke-width: 1.36px }
+
+.parameters:has(.musicLyrics){display:grid;grid-template-columns:1fr}
+.musicLyrics[hidden]{display:none}
+
+/* The sheet's content width excludes the trailing gutter. Its ruler starts
+   after the 72px lane header. Only the narrow playhead layer moves. */
+.deskExpanded { --desk-inverse-zoom: 1 }
+.deskHeadLine {
+  --step: calc(1px * var(--desk-inverse-zoom, 1));
+  --time-x: calc(var(--ruler-width, 0px) * var(--cursor, 0));
+  left: 72px;
+  width: 1.5px;
+  border: 0;
+  background: #29aaff;
+  transform-origin: left top;
+  transform: translate3d(var(--time-x), 0, 0) scaleX(var(--desk-inverse-zoom, 1));
+  transform: translate3d(round(nearest, var(--time-x), var(--step)), 0, 0) scaleX(var(--desk-inverse-zoom, 1));
+  will-change: transform;
+}
+.deskHeadLine::before { border-top-color: #29aaff }
+
+.dashboardNav { position: relative; flex: none }
+#dashboardToggle [data-icon="down"] svg { width: 12px; height: 12px }
+#dashboardToggle[aria-expanded="true"] { background: #172335; border-color: #45648b }
+#dashboardToggle[aria-expanded="true"] [data-icon="down"] { transform: rotate(180deg) }
+#dashboardMenu {
+  position: absolute; top: calc(100% + 8px); right: 0; width: 300px; padding: 5px;
+  background: #0e131c; border: 1px solid #364052; border-radius: 10px;
+  box-shadow: 0 10px 30px #0009;
+}
+#dashboardMenu a {
+  position: relative; display: block; padding: 9px 28px 9px 11px; text-align: left;
+  background: transparent; border: 0; border-radius: 6px;
+}
+#dashboardMenu a:hover, #dashboardMenu a:focus-visible { background: #1b2a3e }
+#dashboardMenu .dashboardLabel { display: inline; color: #b6c1d2; font-weight: 400 }
+#dashboardMenu a::before { content: '↗'; position: absolute; right: 11px; color: #a4b7ce }
+#dashboardMenu a::after {
+  content: attr(href); display: block; margin-top: 3px;
+  color: #a4b7ce; font-size: 12px; font-weight: 400;
+  white-space: normal; overflow-wrap: anywhere;
+}
+
+.documentSurface { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.browserWorkspace #canvasGrid { inset:0; will-change:auto; background-image:radial-gradient(circle,#222a38 .45px,transparent 1.15px) }
+
+/* During interaction keep the artwork, sockets and geometry but bypass costly
+   shell masks, shadows and backdrop sampling. Restore the chosen finish at rest. */
+#stage:is(.cameraMoving,.grabbing,.copyingNodes) .card[data-id] > .tile,
+#stage:is(.cameraMoving,.grabbing,.copyingNodes) .card .nodeTools {
+  -webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transition:none;
+}
+#stage:is(.cameraMoving,.grabbing,.copyingNodes) .card[data-id] > .tile::after,
+#stage:is(.cameraMoving,.grabbing,.copyingNodes) .card:empty::after {visibility:hidden}
+#stage:is(.cameraMoving,.grabbing,.copyingNodes) .card.selected > .tile {outline:1px solid #86b9f9}
+
+.previewMode { color:#95acc5; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.previewMode:empty { display:none }
+
+#status.sharedBoard::before { background: #69bcff }
+#workspaceRelease {
+  flex: none; padding: 2px 5px; border: 1px solid #303a48; border-radius: 5px;
+  color: #a8bbd2; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+#stage.copyingNodes, #stage.copyingNodes .card { cursor: copy }
+.nodeCopyPreview { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+.nodeCopyPreview > div {
+  position: absolute; border: 1px dashed #86bfff;
+  border-radius: 11px; background: #377ce233;
+}
+@media (max-width: 760px) {
+  #status { display: flex; position: absolute; top: calc(100% + 5px); right: 10px;
+    margin: 0; padding: 3px 7px; border-radius: 5px; background: #0c1119; font-size: 10px }
+}
+
+/* Frosted surfaces share a fine gradient edge. The media itself is never filtered. */
+.card {
+  --rim-opacity:.35;
+  --node-rim:linear-gradient(126deg,
+      rgb(224 243 255 / var(--rim-opacity)),#a8ceef26 24%,#657ca125 49%,
+      rgb(124 176 232 / var(--rim-opacity)) 81%,#96b4d62e);
+  --node-tint:radial-gradient(ellipse at 4% -12%,#c7e0ff21,transparent 49%),
+    radial-gradient(ellipse at 95% 116%,#3474c521,transparent 61%),
+    linear-gradient(128deg,#121b2bef,#090e18ed 62%,#0c1728ed);
+}
+.card:hover { --rim-opacity:.55 }
+.card:is(.selected,:focus-visible) {
+  --node-rim:linear-gradient(125deg,#bde3ffdf,#508ee9c7 39%,#4773cbbb 60%,#9cd5ffef);
+}
+.card[data-id] > .tile, .card:empty::before {
+  border:1px solid transparent; border-radius:14px;
+  background:var(--node-tint);
+  background-clip:padding-box;
+  box-shadow:0 6px 15px #0003, inset 0 1px 2px #e8f4ff0c;
+}
+.card[data-id] > .tile::after, .card:empty::after {
+  content:''; position:absolute; inset:0; pointer-events:none; z-index:3;
+  padding:1px; border-radius:inherit; background:var(--node-rim);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+}
+.card:empty::after {top:25px;border-radius:14px}
+.metalOverview .card:empty::after {visibility:hidden}
+.card[data-id] > .tile {border:0; padding:1px}
+.card[data-id]:is(.kind-image,.kind-video) > .tile {background:#0b111b}
+.card[data-id]:is(.kind-image,.kind-video) > .tile::after {
+  box-shadow:inset 0 1px 1px #e2f5ff25, inset 0 -1px 2px #4c88d02e;
+}
+.card[data-id] > .tile > .still,.card[data-id] > .tile > .videoSurface {border-radius:13px;overflow:hidden}
+.card[data-id]:is(.kind-note,.kind-audio,.kind-generator):is(:hover,:focus-visible) > .tile {
+  -webkit-backdrop-filter:blur(12px) saturate(1.25);
+  backdrop-filter:blur(12px) saturate(1.25);
+}
+.card .recipeFrame {border-radius:10px;box-shadow:0 0 0 1px #ccdeff20,0 3px 8px #0102063d}
+.card .recipeCopy p {color:#f2f6ff}
+.card .recipeStrip small {color:#f0f6ff}
+.card .recipeStrip button,.nodeTools,.card .recipeInputs {
+  border:1px solid #c1dfff30; color:#e5efff; border-radius:9px;
+  background:linear-gradient(140deg,#40506b78,#20314963),#0c1422b3;
+  box-shadow:inset 0 1px 0 #ffffff0b;
+}
+.card .recipeInputs {padding:5px 8px}
+.card .recipeStrip button:hover {background:#31435c}
+.card .nodeTools { -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px) }
+.card .audioSurface { background:transparent }
+.card .deskPanel:not(.deskExpanded) { border-radius:13px;overflow:hidden }
+.card .deskPanel:not(.deskExpanded) :is(.deskTop,.deskBar,.deskFoot,.deskInspector) {
+  background:var(--node-tint); border-color:#9abce428
+}
+.card .deskPanel:not(.deskExpanded) .deskTop {box-shadow:inset 0 1px 0 #e5f5ff13}
+:root[data-finish=auto] .card[data-type-finish] { --node-art:var(--type-art) }
+/* Keep footage, transparent artwork and the edit monitors free of texture. */
+.card[data-id]:is(.kind-image,.kind-video):not(.selected,:focus-visible) > .tile::after {
+  background:var(--node-rim),var(--node-art,none) right center/100% 100% no-repeat;
+  opacity:.65;
+}
+.card[data-id].kind-note > .tile {
+  background:linear-gradient(108deg,#111927fa,#090e19ed 42%,#041740bd),var(--node-art,none) right center/cover no-repeat,#0b1322;
+}
+.card[data-id].kind-audio > .tile {
+  background:linear-gradient(110deg,#111927f5,#080f20ce 42%,#0024794a),var(--node-art,none) right center/100% 100% no-repeat,#0b1322;
+}
+.card[data-id].kind-desk .deskPanel:not(.deskExpanded) :is(.deskTop,.deskFoot),
+.card[data-id].kind-desk .deskPanel:has(>.deskWake) {
+  background:linear-gradient(106deg,#121c2bf0,#0a1427c4 48%,#00225c5c),var(--node-art,none) right 52%/cover no-repeat,#101927;
+}
+/* Paint the artwork once on the tile. The content rows stay transparent. */
+.card[data-id].kind-generator {
+  --glass-tint:linear-gradient(100deg,#101928fa 3%,#080f20df 29%,#02175491 64%,#0024798f 90%,transparent 100%);
+}
+.card[data-id].kind-generator > .tile {
+  background:
+    radial-gradient(ellipse at 2% -16%,#c5e2ff24,transparent 50%),
+    var(--glass-tint),
+    var(--node-art,none) center right/100% 100% no-repeat;
+}
+/* The fluted finishes share their blue highlights with the settings swatches.
+   Blend the background only, leaving controls, text and previews unfiltered. */
+:root[data-finish=auto] .card[data-type-finish=tide].kind-generator > .tile,
+:root:is([data-finish=ice],[data-finish=tide]) .card[data-id].kind-generator > .tile,
+.finishChoice:is([data-node-finish=ice],[data-node-finish=tide]) .finishSample {
+  background:
+    radial-gradient(ellipse at 2% -16%,#c5e2ff29,transparent 49%),
+    var(--glass-tint,linear-gradient(108deg,#101928fa 3%,#080f20df 29%,#060d1a14 62%,transparent 87%)),
+    radial-gradient(ellipse 44% 100% at 79% 40%,#046eff5c,#0040ff34 63%,transparent),
+    linear-gradient(113deg,#1945ffd1 33%,#006bffcf 68%,#009bffdf),
+    var(--sample,var(--node-art)) center right/100% 100% no-repeat;
+  background-blend-mode:normal,normal,screen,color,normal;
+}
+:root[data-finish=auto] .card[data-type-finish=halo].kind-generator,
+:root[data-finish=halo] .card[data-id].kind-generator {
+  --glass-tint:linear-gradient(108deg,#111927f5,#090e19b0 34%,#0023724a 84%,transparent);
+}
+:root[data-finish=auto] .card[data-type-finish=mist]:is(.kind-note,.kind-generator) > .tile,
+:root[data-finish=mist] .card[data-id]:is(.kind-note,.kind-generator) > .tile {background:var(--node-tint)}
+@media (forced-colors: active) {
+  .card[data-id] > .tile, .card:empty::before { border:1px solid CanvasText; padding:0; }
+  .card[data-id] > .tile::after, .card:empty::after { display:none; }
+  .card:is(.selected, :focus-visible) > .tile { border-color: Highlight; }
+}
+
+/* The world stays on black. Only controls that float over it use a raised surface. */
+:root {
+  --ui-panel: #14161b;
+  --ui-field: #202329;
+  --ui-edge: #ffffff23;
+  --ui-muted: #b3bac6;
+  --ui-accent: #a6caff;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+header { background: #060709; border-color: #ffffff15; }
+header .boardSwitch { border-radius: 12px; }
+header .projectTool { border: 0; background: #1a1d22; border-radius: 10px; }
+header #workspaceSettings { border-radius: 50%; width: 32px; height: 32px; padding: 0; }
+.toolbarUtilities {
+  display: flex; align-items: center; gap: 2px; flex: none; padding: 3px;
+  background: var(--ui-panel); border: 1px solid var(--ui-edge); border-radius: 16px;
+}
+.toolbarUtilities .secondary:not(.dashboardLink) {
+  min-height: 30px; padding: 5px 10px; border: 0; border-radius: 12px; background: transparent; font-weight: 550;
+}
+.toolbarUtilities .secondary:not(.dashboardLink):is(:hover,[aria-expanded=true]) { background: #2a2e35; }
+.toolbarUtilities #upload { position: relative; }
+.toolbarUtilities #upload::before { content: ""; position: absolute; left: -2px; height: 15px; border-left: 1px solid var(--ui-edge); }
+header #gen, .enterStudio, #nodeComposer .runRecipe { border-radius: 13px; }
+.generationNav { position: relative; display: flex; flex: none; }
+#genMenu {
+  position: absolute; right: 0; top: calc(100% + 10px); width: min(244px,calc(100vw - 16px));
+  padding: 6px; display: grid; gap: 2px;
+}
+/* Bridge the gap so a diagonal pointer path into the first row stays inside the menu. */
+#genMenu::before { content: ""; position: absolute; inset: -11px 0 100%; }
+#genMenu button {
+  display: flex; justify-content: flex-start; gap: 10px; padding: 0 12px;
+  height: 42px; font-size: 14px; font-weight: 550; border-radius: 11px; white-space: nowrap;
+}
+#genMenu button svg { color: #bbcbe1; }
+#genMenu button small { margin-left: auto; font-size: 12px; color: var(--ui-muted); font-weight: 450; }
+#genMenu button:is(:hover,:focus-visible) { background: #233452; color: white; outline-offset: -2px; }
+#genMenu button:is(:hover,:focus-visible) :is(svg,small) { color: #a6cfff; }
+/* The hint belongs to the viewport. Only its shortcuts intercept canvas gestures. */
+#empty {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+  width: max-content; max-width: calc(100% - 104px);
+  display: grid; justify-items: center; gap: 13px; pointer-events: none;
+}
+.startHint, .startGesture, .startActions { display: flex; align-items: center; }
+.startHint {
+  margin: 0; gap: 9px; font-size: 18px; line-height: 1.5; font-weight: 500;
+  color: #a3a9b4; text-wrap: balance;
+}
+.startGesture {
+  gap: 6px; padding: 0 13px; height: 34px; flex: none; border-radius: 11px;
+  background: #272a30; color: #f2f5fb; font-size: 14px; font-weight: 600;
+}
+#empty [data-icon] { display: inline-flex; }
+.startGesture svg { width: 20px; height: 20px; }
+.startActions { gap: 8px; }
+.startActions button {
+  pointer-events: auto; gap: 7px; padding: 0 17px; height: 38px;
+  border: 1px solid #ffffff24; border-radius: 11px; background: #15171beb;
+  color: #b7bdc8; font-size: 14px; font-weight: 500; white-space: nowrap;
+  box-shadow: inset 0 1px 0 #ffffff08;
+}
+.startActions button:is(:hover,:focus-visible) { background: #1c2b42; border-color: #5583c6; color: #edf5ff; }
+.startActions button:is(:hover,:focus-visible) svg { color: #8fc4ff; }
+.startActions button:active { background: #203961; }
+@media (max-width: 620px) {
+  .startActions { display: grid; grid-template-columns: repeat(2,1fr); }
+  .startActions button { justify-content: center; }
+}
+#nodeComposer .videoPrice, #nodeComposer .bananaInfo, #nodeComposer .museInfo, #nodeComposer .klingInfo { grid-column: 1/-1; margin: 0; font-size: 12px; line-height: 1.6; color: #acbbd0; }
+@media (max-width: 510px) {
+  #empty { left: calc(50% + 20px); max-width: calc(100% - 64px); }
+  .startHint { font-size: 14px; gap: 6px; }
+  .startGesture { padding: 0 8px; height: 30px; gap: 4px; font-size: 13px; }
+  .startActions { gap: 6px; }
+  .startActions button { padding: 0 9px; font-size: 13px; gap: 4px; }
+}
+@media (max-width: 360px) {
+  .startPhrase { display: block; }
+  .startActions button { flex-direction: column; width: 72px; height: 59px; }
+}
+.rail, .dock {
+  background: linear-gradient(150deg,#1a1c21,#0d0e11 72%); border-color: var(--ui-edge);
+  box-shadow: inset 0 1px 0 #ffffff0d, 0 5px 16px #0006;
+}
+.rail { border-radius: 21px; }
+.rail .nav.active, .dock button.on { background: #293647; color: #bfdaff; }
+.rail .nav:hover, .dock button:hover { background: #292c32; }
+#map { border-radius: 12px; }
+#createMenu > div, .projectMenu, #dashboardMenu, #genMenu, #drawer {
+  border: 1px solid var(--ui-edge); background: var(--ui-panel); border-radius: 17px;
+  box-shadow: inset 0 1px 0 #ffffff09, 0 14px 36px #0008;
+}
+#createMenu { --flyout-width:248px; width:min(218px,calc(100% - 16px)); }
+#createMenu > div { max-height:var(--menu-height); overflow:auto; overscroll-behavior:contain; padding:6px; }
+#createMenu > [role=menu] { position:absolute; top:0; left:calc(100% + 4px); width:var(--flyout-width); }
+#createMenu.openLeft > [role=menu] { left:auto; right:calc(100% + 4px); }
+#createMenu.stacked > [role=menu] { left:0; width:100%; }
+#createMenu.stacked:has(> [role=menu]:not([hidden])) .createRoot { visibility:hidden; }
+#createMenu button [data-icon=down] { margin-left:auto; width:16px; transform:rotate(-90deg); opacity:.72; }
+#createMenu.openLeft button [data-icon=down] { transform:rotate(90deg); }
+#createMenu button[aria-expanded=true]:not(:disabled) { color:#f6f9ff; background:#203653; }
+#createMenu button[aria-expanded=true] svg { color:#96c4ff; }
+#createMenu button.menuBack { font-weight:600; color:#b4d0ff; }
+#createMenu button.menuBack svg { transform:rotate(90deg); }
+#createMenu [role=menu] button { gap:8px; }
+#createMenu [role=menu] small { white-space:nowrap; }
+#createMenu.stacked [role=menu] button:not(.menuBack) [data-icon] { display:none; }
+#createMenu button { justify-content: flex-start; min-height: 35px; padding: 5px 10px; border-radius: 9px; font-size: 13px; }
+#createMenu button [data-icon] { display: grid; place-items: center; width: 23px; height: 23px; flex: none; }
+#createMenu button [data-icon] svg { color: #c6cdd8; }
+#createMenu button small, #createMenu .menuHeading { color: var(--ui-muted); }
+#createMenu button:hover, #createMenu.keyboard button:focus-visible, #dashboardMenu a:is(:hover,:focus-visible) { background: #2a3442; color: white; }
+#createMenu:not(.keyboard) button:focus-visible { outline:none; }
+#createMenu.keyboard button:focus-visible { outline: 1px solid var(--ui-accent); outline-offset: -1px; }
+#welcome { border-color: var(--ui-edge); border-radius: 24px; }
+#welcome #providerKeys { background: var(--ui-panel); border: 1px solid var(--ui-edge); border-radius: 15px; margin: 14px 0; }
+#welcome #providerKeys details { margin: 0 13px; padding: 0; background: transparent; border: 0; border-radius: 0; }
+#welcome #providerKeys details + details { border-top: 1px solid var(--ui-edge); }
+#welcome #providerKeys summary { display: flex; align-items: center; justify-content: space-between; min-height: 41px; list-style: none; }
+#welcome #providerKeys summary::-webkit-details-marker { display: none; }
+#welcome #providerKeys summary::after {
+  content: ""; width: 6px; height: 6px; margin: 0 4px 0 10px;
+  border-right: 1.5px solid var(--ui-muted); border-top: 1.5px solid var(--ui-muted); transform: rotate(45deg);
+}
+#welcome #providerKeys details[open] summary::after { transform: rotate(135deg); }
+.keySaved { display: flex; align-items: center; gap: 6px; margin: 8px 0 12px; }
+.keyMask {
+  flex: 1; min-width: 0; padding: 5px 9px; overflow: hidden;
+  border: 1px solid #354057; border-radius: 7px; background: #090c11;
+  color: #b6c7dd; letter-spacing: .18em; white-space: nowrap;
+}
+.keySaved button { flex: none; }
+#providerKeys > details > .keyFeedback { display: block; margin: 6px 0 10px; }
+#providerKeys > details > .keyFeedback:empty { display: none; }
+#welcome .welcomeLicense { color: #a9b7ca; font-size: 12px; }
+#nodeComposer { background: var(--ui-panel); border-color: #414651; border-radius: 18px; }
+#nodeComposer .editorTop, #nodeComposer .editorFooter { background: var(--ui-panel); border-color: var(--ui-edge); }
+#nodeComposer .modeTabs { padding: 3px; border-radius: 11px; background: #24272e; }
+#nodeComposer .modeTabs button { border: 0; border-radius: 8px; min-width: 4.4em; color: var(--ui-muted); }
+#nodeComposer .modeTabs button:is([aria-pressed=true],[aria-expanded=true]) { background: #414752; color: white; box-shadow: 0 1px 3px #0005; }
+#nodeComposer .editorPrompt > textarea, #nodeComposer .editorScroll > textarea {
+  background: #000; border-color: #383d46; border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.65;
+}
+#nodeComposer .editorSettings :is(input:not([type=checkbox]),select) { background: var(--ui-field); border-color: var(--ui-edge); border-radius: 9px; }
+#nodeComposer .editorSettings label { color: var(--ui-muted); }
+#nodeComposer .editorScroll :is(textarea,input,select):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+#nodeComposer .editorModel { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.deskPanel :is(.deskTop,.deskBar,.deskFoot) { background: #191c22; border-color: var(--ui-edge); }
+.deskPanel :is(.deskBin,.deskInspector) { background: #14171c; }
+.deskPanel :is(.deskTop,.deskBar,.deskFoot) :is(button,select) { border-radius: 7px; background: #252a32; border-color: #ffffff14; }
+.deskPanel :is(.deskTop,.deskBar,.deskFoot) button:not(:disabled):hover { background-color: #353d49; }
+/* Keep the halo at the lower right even on compact controls, independent of the node finish. */
+button:is(.primary,.runRecipe,.enterStudio,.deskPanel .deskTop [data-action=export]) {
+  color: #f7faff;
+  border-color: #679aff99;
+  background:
+    linear-gradient(112deg,#24448070,#0c24674a 45%,#00206c61 83%,transparent 99%),
+    #0d285d var(--halo-art) center / 100% 100% no-repeat;
+  box-shadow: inset 0 1px 0 #ffffff1c;
+}
+button:is(.primary,.runRecipe,.enterStudio,.deskPanel .deskTop [data-action=export]):enabled:hover {
+  border-color: #92bdffce;
+  box-shadow: inset 0 1px 0 #ffffff2e, inset 0 0 0 100px #568aff24;
+}
+button:is(.primary,.runRecipe,.enterStudio,.deskPanel .deskTop [data-action=export]):enabled:active {
+  box-shadow: inset 0 0 0 100px #000e3638;
+}
+.deskPanel .deskBin button { border-radius: 7px; }
+.deskPanel .deskBin button span { font-size: 11px; }
+.deskPanel .deskInspector dl { row-gap: 8px; }
+.deskPanel .deskInspector dd, .deskPanel .deskClock { color: #e3ebf6; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .toolbarUtilities { padding: 2px; gap: 0; }
+  .toolbarUtilities .secondary:not(.dashboardLink) { padding-inline: 7px; }
+}
+@media (max-width: 640px) {
+  #workspaceRelease { display: none; }
+  header .divider { display: none; }
+  header .projectNav { flex: 1; overflow: hidden; }
+  header .spacer { display: none; }
+  header .boardSwitch { flex: 1; min-width: 0; }
+  header :is(#upload,#dashboardToggle,#gen) { width: 32px; height: 32px; padding: 0; }
+  header :is(#upload,#gen) > span:last-child, header #dashboardToggle :is(.utilityLabel,[data-icon=down]) { display: none; }
+  header .toolbarUtilities #upload { padding: 0; }
+  #dashboardMenu { position: fixed; top: calc(var(--header) + 6px); right: 8px; width: min(300px,calc(100vw - 16px)); }
+}
+@media (min-width: 800px) and (min-height: 520px) {
+  .deskPanel.deskExpanded {
+    grid-template-rows: 45px minmax(78px,var(--upper,50fr)) 10px 40px minmax(74px,var(--lower,50fr)) 42px;
+  }
+  .deskExpanded :is(.deskTop,.deskBar,.deskFoot) { padding-inline: 14px; }
+  .deskExpanded :is(.deskTop,.deskBar,.deskFoot) button { min-height: 28px; }
+  .deskExpanded .deskTop .deskTitle { font-size: 15px; }
+  .deskExpanded :is(.deskBin,.deskInspector) { padding: 13px; }
+  .deskExpanded :is(.deskBin h3,.deskInspector h3,.deskVolumeHead strong) { font-size: 14px; }
+  .deskExpanded :is(.deskBin button span,.deskInspector dl,.deskClock) { font-size: 12px; }
+}
+@media (prefers-contrast: more) {
+  :root { --ui-edge: #687180; --ui-muted: #d5dbe7; }
+  #nodeComposer .modeTabs button:is([aria-pressed=true],[aria-expanded=true]) { outline: 1px solid white; }
+}
+
+/* Keep the single wire tool at the same physical size at every canvas zoom. */
+#stage .wireCut {
+  position:absolute;z-index:3;transform:translate(-50%,-50%);
+  width:27px;height:27px;min-width:0;padding:0;display:grid;place-items:center;
+  cursor:pointer;border-radius:50%;color:#d9edff;border:1px solid transparent;
+  background:linear-gradient(150deg,#233955f7,#0c1729fa) padding-box,
+    linear-gradient(145deg,#c4e2ffd9,#669bdb66 55%,#86bfff9c) border-box;
+  box-shadow:0 2px 8px #0009,0 0 0 3px #0b152c55,inset 0 1px 1px #ffffff17;
+}
+#stage .wireCut[hidden]{display:none}
+#stage .wireCut svg{display:block;width:15px;height:15px;stroke-width:1.8;pointer-events:none}
+#stage .wireCut:hover{color:white;box-shadow:0 2px 9px #000b,0 0 0 3px #528bff29,inset 0 0 10px #467fe648}
+#stage .wireCut:active{transform:translate(-50%,-50%) scale(.93)}
+#stage .rel path.cutPreview{display:block;stroke:#8ecaff;stroke-width:1.6px;stroke-dasharray:none;pointer-events:none}
+
+/* Local image stitching */
+#selectionCount:not([hidden]) { display:flex; gap:10px; align-items:center; white-space:nowrap }
+#stitchSelected { display:flex; align-items:center; gap:5px; pointer-events:auto; padding:4px 10px; border-radius:7px; color:#fff; background:#305eb6; font-size:13px }
+#stitchSelected svg { width:15px; height:15px }
+#nodeComposer .stitchTool { display:flex; flex-direction:column; gap:8px; flex:auto; min-width:0 }
+#nodeComposer .stitchModes { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+#nodeComposer .stitchModes :is(button,select) { width:auto; white-space:nowrap; line-height:18px; font-size:13px; padding:5px 8px; color:#c1d2eb; border:1px solid #354254; background:#192334; border-radius:7px }
+#nodeComposer .stitchChoice { display:flex; padding:3px; border-radius:8px; background:#131c29 }
+#nodeComposer .stitchChoice button { background:none; border:0; padding:4px 9px; border-radius:5px }
+#nodeComposer .stitchModes button:hover:enabled, #stitchSelected:hover { background:#284064; color:#fff }
+#nodeComposer .stitchChoice button[aria-pressed=true] { color:#fff; background:#2454a1; box-shadow:0 0 0 1px #578fed77 inset }
+#nodeComposer .stitchModes .reverseStitch { margin-left:auto }
+#nodeComposer .stitchTip { font-size:12px; color:#9bafcb; margin-left:4px }
+#nodeComposer .stitchView { container-type:size; display:flex; align-items:center; justify-content:center; flex:1; min-height:118px; border-radius:9px; color:#a1b1ce; font-size:13px; background:#050910; overflow:hidden }
+#nodeComposer .stitchCanvas { display:flex; flex:none; align-items:center; justify-content:center; aspect-ratio:var(--shape); width:min(100cqw,100cqh * var(--shape)); background:#fff; overflow:hidden }
+#nodeComposer .stitchCanvas.natural { background:repeating-conic-gradient(#252d39 0 25%,#19202b 0 50%) 0 0 / 16px 16px }
+.stitchRow { width:100%; height:100%; flex:none }
+.stitchBand { display:flex; min-width:0; min-height:0 }
+.stitchCell { min-width:0; min-height:0; position:relative; overflow:hidden }
+.stitchNumber { position:absolute; left:4px; top:4px; padding:1px 4px; border-radius:4px; background:#06101ec9; color:white; font:600 11px/15px system-ui; pointer-events:none }
+.stitchRow img,.stitchRow span { position:absolute; inset:0; width:100%; height:100%; object-fit:var(--fit) }
+.stitchRow span { display:grid; place-items:center; background:#202d40; color:#9eb2cb; border:1px dashed #5e758e }
+
