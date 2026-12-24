@@ -9,13 +9,15 @@
 
 ## 下载与安装
 
-在仓库的 **Releases → v1.2.79 → Assets** 中选择一个 ZIP，完整解压后打开随包的《安装与使用说明》。推荐使用搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。
+[下载双端完整包 · v1.2.79](https://github.com/crartlab/BaryonTV/releases/download/v1.2.79/BaryonTV-1.2.79-macOS-All.zip)　·　[最新版本](https://github.com/crartlab/BaryonTV/releases/latest)　·　[完整更新说明](docs/更新说明-v1.2.79.txt)
+
+在下表或 [v1.2.79 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.79) 选择一个 ZIP，完整解压后打开随包的《安装与使用说明》。推荐使用搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。
 
 | 安装包 | 适合谁 | 启动方式 |
 | --- | --- | --- |
-| **BaryonTV-1.2.79-macOS-All.zip** | 初次体验或需要 Agent 协作 | 内含两个版本，任选一种启动 |
-| BaryonTV-1.2.79-Mac-arm64.zip | 喜欢独立应用窗口 | 将「重子工作台.app」移入「应用程序」，双击打开 |
-| BaryonTV-1.2.79-Web-macOS.zip | 习惯用浏览器或 Codex 侧栏 | 把整个文件夹放在固定位置，双击「启动重子工作台.command」 |
+| **[双端完整包 · 212 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.79/BaryonTV-1.2.79-macOS-All.zip)** | 初次体验或需要 Agent 协作 | 内含两个版本，任选一种启动 |
+| [Mac 原生版 · 107 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.79/BaryonTV-1.2.79-Mac-arm64.zip) | 喜欢独立应用窗口 | 将「重子工作台.app」移入「应用程序」，双击打开 |
+| [本机网页版 · 104 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.79/BaryonTV-1.2.79-Web-macOS.zip) | 习惯用浏览器或 Codex 侧栏 | 把整个文件夹放在固定位置，双击「启动重子工作台.command」 |
 
 三个安装包都内置 Node.js、Python、FFmpeg、FFprobe 和 MCP 组件。GitHub 自动提供的 Source code 仅包含源码。Mac 应用使用本机签名，未经 Apple 公证。下载后可核对 [SHA-256 校验值](docs/SHA256SUMS.txt)。
 
