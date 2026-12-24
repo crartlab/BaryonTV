@@ -1,21 +1,21 @@
 <p align="center"><img src="源码/重子工作台-标志.png" width="96" alt="BaryonTV"></p>
 <h1 align="center">BaryonTV｜重子工作台</h1>
 <p align="center"><strong>无限创意　自在创作</strong></p>
-<p align="center">macOS · 本地无限画布 · 影像生成 · 多轨剪辑 · Agent 协作</p>
+<p align="center">Windows · macOS · 网页版 · 本地无限画布 · 影像生成 · 多轨剪辑 · Agent 协作</p>
 
 ## 智能体自动安装与更新
 
-点击下方指令右上角的复制按钮，粘贴给 Mac 上的 **Codex** 或 **Claude Code** 执行。首次安装和以后更新都用这一条。
+复制下面的指令，交给电脑上的 **Codex** 或 **Claude Code**。新装和更新都用这一条。
 
 ```text
-请从 https://github.com/crartlab/BaryonTV/releases/latest
-获取「BaryonTV｜重子工作台」最新正式版，自动检测本机环境和已安装版本，
-未安装则自动安装，已有旧版则自动升级，校验安装包完整性，
-保留全部原有项目、画布、素材、历史记录及 API Key 配置，
-完成后启动工作台并验证版本及服务是否正常。
+请从 https://github.com/crartlab/BaryonTV/releases/latest 安装或更新「BaryonTV｜重子工作台」。
+先识别本机系统、芯片、已有版本及安装位置。升级时沿用已安装的类型，旧版 Mac 合辑按实际使用的桌面版和网页版分别更新。
+首次安装时，Windows 10/11 x64 选 Windows 版（测试版），Apple 芯片 Mac 选 macOS 版。如果我指定用浏览器或侧栏，选网页版。系统不匹配时请停止并说明。
+按该版本发布页的 SHA-256 校验安装包，按随包说明完整解压。等工作保存、生成与导出结束后再切换，保留原有项目、画布、素材、历史记录、数据目录和 API Key 配置。
+启动新版，在「设置 → 本机服务」核对版本，验证画布和项目目录正常，并告诉我实际安装位置和打开方式。
 ```
 
-适用于 Apple 芯片 Mac。更新前请先保存工作，等生成和导出任务结束。
+Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安装请看[下载与安装](#下载与安装)。
 
 ## 关于重子工作台
 
@@ -31,32 +31,34 @@
 
 ## 下载与安装
 
-[下载双端完整包 · v1.2.79](https://github.com/crartlab/BaryonTV/releases/download/v1.2.79/BaryonTV-1.2.79-macOS-All.zip)　·　[最新版本](https://github.com/crartlab/BaryonTV/releases/latest)　·　[完整更新说明](docs/更新说明-v1.2.79.txt)
+**[v1.2.80 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.80)**　·　[更新说明](docs/更新说明-v1.2.80.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
 
-在下表或 [v1.2.79 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.79) 选择一个 ZIP，完整解压后打开随包的《安装与使用说明》。推荐使用搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。
+选一个版本，完整解压后按下表启动。要在浏览器或 Codex 侧栏使用，直接下载网页版即可。
 
-| 安装包 | 适合谁 | 启动方式 |
+| 下载 | 适用环境 | 完整解压后启动 |
 | --- | --- | --- |
-| **[双端完整包 · 212 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.79/BaryonTV-1.2.79-macOS-All.zip)** | 初次体验或需要 Agent 协作 | 内含两个版本，任选一种启动 |
-| [Mac 原生版 · 107 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.79/BaryonTV-1.2.79-Mac-arm64.zip) | 喜欢独立应用窗口 | 将「重子工作台.app」移入「应用程序」，双击打开 |
-| [本机网页版 · 104 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.79/BaryonTV-1.2.79-Web-macOS.zip) | 习惯用浏览器或 Codex 侧栏 | 把整个文件夹放在固定位置，双击「启动重子工作台.command」 |
+| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.80/BaryonTV-1.2.80-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
+| [macOS 版 · 107 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.80/BaryonTV-1.2.80-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
+| [网页版 · 236 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.80/BaryonTV-1.2.80-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
 
-三个安装包都内置 Node.js、Python、FFmpeg、FFprobe 和 MCP 组件。GitHub 自动提供的 Source code 仅包含源码。Mac 应用使用本机签名，未经 Apple 公证。下载后可核对 [SHA-256 校验值](docs/SHA256SUMS.txt)。
+三个包都内置 Node.js、Python、FFmpeg 和 FFprobe。网页版包含两个系统的运行环境，在本机浏览器中使用。macOS 应用使用本机签名，未经 Apple 公证。
 
-两个版本共用同一台 Mac 的本机服务和项目数据。升级前等任务结束，保存工作，退出旧客户端。保留项目文件夹和本机数据目录，启动新版后刷新原网页，在「设置 → 本机服务」确认版本号。移动网页版目录后需同步更新 MCP 路径。
+**Windows 测试说明**　已完成路径和界面模拟及安装包校验，尚未通过 Windows 实机验证。找不到 Edge 时，Windows 版会尝试在默认浏览器打开。Windows 上的两种启动方式均通过用户环境变量配置在线模型，暂不含 macOS 钥匙串、本机配音、剪映直连及 MCP 依赖。详见 [Windows 使用说明](发布工具/Windows网页版说明.md)。
+
+**旧版升级**　先保存工作，等生成和导出结束后退出旧版。Windows 请关闭旧服务窗口。保留原有项目文件夹、本机数据目录和密钥配置，解压到新目录后启动。刷新已打开的网页，在「设置 → 本机服务」核对版本。同一台电脑上的客户端和网页版默认共用项目数据。Mac 上若移动网页版目录，请同步更新 MCP 路径。GitHub 自动提供的 Source code 仅包含源码。
 
 ## 从第一张画布开始
 
-1. **建项目**　点「新建项目」，选一个素材目录。长片可以按场次新建子画布，把分镜、人物设定和剪辑分开管理。
+1. **建项目**　网页版点「新建项目」，输入项目名会自动填好保存路径。可点「选择文件夹…」或粘贴已有文件夹的完整路径，点「默认目录」恢复自动命名。长片可以按场次新建子画布，把分镜、人物设定和剪辑分开管理。
 2. **放参考**　拖入图片，双击空白处或按 N 添加文本节点，写下镜头动作。双击图片后点「查看原图」，可以按 100% 检查细节。
 3. **做版本**　从素材右侧拖线到生成节点，在「参数」里选择模型、画幅和线路。检查参考图顺序和费用后，再点运行。多个输出会在右侧依次排开。
-4. **剪片子**　把选中的视频、音乐和原声接入剪辑台。可以解除音画关联、吸附剪点、预览和导出 MP4，也可将同一画布的不同剪辑台导入同一个剪映草稿中的不同时间线。
+4. **剪片子**　把选中的视频、音乐和原声接入剪辑台。可以解除音画关联、吸附剪点、预览和导出 MP4，在 Mac 上也可将同一画布的不同剪辑台导入同一个剪映草稿中的不同时间线。
 
 无需配置在线模型就能先试本地流程。拖入三张图，按住 Shift 依次选中，点「拼图」，选择三宫格并导出 PNG。
 
 ## 模型与数据
 
-在「设置」中按需配置 GRS AI、EVA、阿里云百炼或 MiniMax。密钥可保存在 macOS 登录钥匙串。画布、项目素材和剪辑在本机管理。调用在线模型时，提示词和所需参考素材会发往所选服务商。
+Mac 通过「设置」配置模型服务，密钥可保存在 macOS 登录钥匙串。Windows 请按使用说明设置用户环境变量。画布、项目素材和剪辑在本机管理。调用在线模型时，提示词和所需参考素材会发往所选服务商。
 
 - 图像可用 Nano Banana 3、Midjourney 等。视频可用可灵 4.5、HappyWan、Wan 3.0、MiniMax H3 和 Muse 2 等。
 - 音乐支持 Suno 和 MiniMax Music 3。文本可用 GPT-6.2 Sol 等。
@@ -64,7 +66,7 @@
 
 ## 和本机 Agent 协作
 
-安装好 Codex CLI 后，在解压的「网页版」目录或网页单端包里的「重子工作台」目录打开终端，运行一次以下命令。
+在 Apple 芯片 Mac 上安装好 Codex CLI 后，打开网页版解压出的「重子工作台」目录，在此处打开终端，运行一次以下命令。
 
 ```sh
 codex mcp add zhongzi-tv -- "$PWD/runtime/arm64/python/bin/python3" -B -E -s "$PWD/agent_mcp.py"
@@ -74,7 +76,7 @@ codex mcp add zhongzi-tv -- "$PWD/runtime/arm64/python/bin/python3" -B -E -s "$P
 
 > 在重子工作台新建一张「夜班车」画布。把末班车进站、乘客上车、车窗倒影、街灯远去写成四个分镜，横向排列。每个分镜下方连接一个视频生成节点，先让我检查提示词，暂不提交生成。
 
-[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.79.txt) · [源码构建](docs/构建.md)
+[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.80.txt) · [源码构建](docs/构建.md)
 
 ---
 

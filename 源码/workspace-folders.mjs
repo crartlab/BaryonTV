@@ -2,18 +2,67 @@ import {access, cp, copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, st
 import {constants} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {execFile} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 const run=promisify(execFile), domain='studio.zhongzi.canvas';
 const exists=p=>stat(p).then(()=>true,()=>false);
-const fallbackDefaultRoot=()=>path.join(os.homedir(),'Documents','重子工作台');
+const windows=process.platform==='win32';
+export const python=windows?(process.env.ZTV_PYTHON||'python'):'python3';
+const documents=(windows&&process.env.ZTV_DOCUMENTS)||path.join(os.homedir(),'Documents');
+const fallbackDefaultRoot=()=>path.join(documents,'重子工作台');
+const winPrefs=path.join(process.env.ZTV_DATA||path.join(os.homedir(),'Library/Application Support/重子TV'),'default-project-folder.txt');
+async function winDefault(){
+  const folder=await readFile(winPrefs,'utf8').catch(e=>{if(e.code!=='ENOENT')throw e;return '';});
+  return path.win32.isAbsolute(folder)?folder:'';
+}
+export const projectFolders=windows||process.platform==='darwin';
+export async function revealPath(target,select=false){
+  if(process.platform==='darwin'){
+    await run('/usr/bin/open',select?['-R',target]:[target]);
+    return;
+  }
+  if(!windows)throw Error('系统不支持打开本机目录');
+  const explorer=path.join(process.env.SystemRoot||'C:\\Windows','explorer.exe');
+  await new Promise((resolve,reject)=>{
+    const child=spawn(explorer,select?['/select,',target]:[target],{stdio:'ignore'});
+    child.once('error',reject);
+    child.once('spawn',()=>{child.unref();resolve();});
+  });
+}
+
+// Pass folder names as data, never as PowerShell syntax.
+async function windowsPicker(initial){
+  const exe=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
+  const script=`
+    $ErrorActionPreference = 'Stop'
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    Add-Type -AssemblyName System.Windows.Forms
+    [System.Windows.Forms.Application]::EnableVisualStyles()
+    $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+    $owner = New-Object System.Windows.Forms.Form
+    try {
+      $dialog.SelectedPath = $env:ZTV_INITIAL_FOLDER
+      $dialog.ShowNewFolderButton = $true
+      $owner.TopMost = $true
+      $owner.ShowInTaskbar = $false
+      $owner.Opacity = 0
+      $owner.Show()
+      if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
+        [Console]::Write($dialog.SelectedPath)
+      }
+    } finally { $owner.Dispose(); $dialog.Dispose() }`;
+  const {stdout}=await run(exe,['-NoProfile','-NonInteractive','-STA','-Command',script],
+    {windowsHide:true,env:{...process.env,ZTV_INITIAL_FOLDER:initial}}).catch(()=>{throw Error('Windows 系统文件夹选择器不可用。');});
+  return stdout||null;
+}
+
 let cachedDefaultRoot='', cachedDefaultAt=0;
 async function preference(key){
   try{return (await run('/usr/bin/defaults',['read',domain,key])).stdout.trim();}catch{return '';}
 }
 export async function getDefaultRoot(fresh=false){
   if(!fresh&&cachedDefaultRoot&&Date.now()-cachedDefaultAt<5000)return cachedDefaultRoot;
-  cachedDefaultRoot=(process.platform==='darwin'&&await preference('defaultProjectDirectory'))||fallbackDefaultRoot();
+  cachedDefaultRoot=(windows?await winDefault():process.platform==='darwin'&&await preference('defaultProjectDirectory'))||fallbackDefaultRoot();
   cachedDefaultAt=Date.now();
   return cachedDefaultRoot;
 }
@@ -25,21 +74,32 @@ async function locateApp(root){
 }
 let pickerOpen=false;
 export async function workspaceFolder(action,root){
-  if(process.platform!=='darwin'||!['settings','chooseProject','setDefault','install'].includes(action))throw Error('未知目录操作');
-  const app=await locateApp(root);
-  async function settings(){return {install:app?path.dirname(app):root,installedCopy:await preference(app?'installedWorkbenchPath':'installedWebWorkbenchPath'),
-    defaultRoot:await getDefaultRoot(true)};}
+  if(!['settings','chooseProject','setDefault','install'].includes(action))throw Error('未知目录操作');
+  if(windows&&action==='install')throw Error('请将网页版解压到安装目录');
+  if(process.platform!=='darwin'&&!windows&&action!=='settings')throw Error('系统不支持本机文件夹选择器。');
+  const app=process.platform==='darwin'?await locateApp(root):null;
+  async function settings(){
+    const defaultRoot=await getDefaultRoot(true);
+    if(process.platform!=='darwin')return {defaultRoot};
+    return {install:app?path.dirname(app):root,installedCopy:await preference(app?'installedWorkbenchPath':'installedWebWorkbenchPath'),defaultRoot};
+  }
   const current=await settings();
   if(action==='settings')return current;
   if(pickerOpen)throw Error('请先完成已打开的文件夹选择');
   pickerOpen=true;
   try{
-    const initial=action==='install'?current.install:(await exists(current.defaultRoot)?current.defaultRoot:path.join(os.homedir(),'Documents'));
-    const {stdout}=await run('/usr/bin/osascript',['-l','JavaScript',path.join(root,'folder-picker.js'),action,initial]);
-    const choice=JSON.parse(stdout);
+    const initial=action==='install'?current.install:(await exists(current.defaultRoot)?current.defaultRoot:documents);
+    const choice=windows?await windowsPicker(initial):JSON.parse((await run('/usr/bin/osascript',
+      ['-l','JavaScript',path.join(root,'folder-picker.js'),action,initial])).stdout);
     if(!choice)return null;
     const dir=await realpath(choice);await access(dir,constants.W_OK);
     if(action==='chooseProject')return dir;
+    if(windows){
+      const temp=winPrefs+'.tmp';
+      await writeFile(temp,dir,'utf8');
+      await rename(temp,winPrefs);
+      return settings();
+    }
     let value=dir, key='defaultProjectDirectory';
     if(action==='install'){
       key=app?'installedWorkbenchPath':'installedWebWorkbenchPath';

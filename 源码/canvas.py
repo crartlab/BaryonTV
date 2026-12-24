@@ -1,6 +1,5 @@
 """Local client shared by the 重子工作台 command line and MCP tools."""
 import argparse
-import fcntl
 import hashlib
 import http.client
 import json
@@ -18,13 +17,22 @@ from urllib.parse import urlencode
 HERE = Path(__file__).resolve().parent
 if HERE.parts[-3:] == ("Contents", "Resources", "Service"):
     sys.dont_write_bytecode = True
+from local_runtime import exclusive_file, windows_documents
+
 DATA = Path(os.environ.get("ZTV_DATA", Path.home() / "Library/Application Support/重子TV"))
 PORT = int(os.environ.get("ZTV_PORT", "47831"))
 BASE = f"http://127.0.0.1:{PORT}"
-BUNDLED = HERE / "runtime" / platform.machine()
+BUNDLED = HERE / "runtime" / ("win-x64" if os.name == "nt" else platform.machine())
 
 def service_environment():
     env = os.environ.copy()
+    if os.name == "nt":
+        env["ZTV_PYTHON"] = sys.executable
+        env["ZTV_DOCUMENTS"] = windows_documents()
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PATH"] = os.pathsep.join((str(BUNDLED / "bin"), env.get("PATH", "")))
+        return env
     python_bin = BUNDLED / "python/bin"
     if (python_bin / "python3").is_file():
         env.pop("PYTHONHOME", None)
@@ -74,7 +82,7 @@ def release_number(info):
 def installed_release():
     for file in (HERE / 'VERSION.json', HERE.parent / 'VERSION.json'):
         if file.is_file():
-            return release_number(json.loads(file.read_text()))
+            return release_number(json.loads(file.read_text(encoding="utf-8")))
     return (), ()
 
 def replace_old_service():
@@ -96,6 +104,8 @@ def replace_old_service():
             data = state if canvas["id"] == state.get("board") else call("GET", "/api/state?" + urlencode({"board": canvas["id"]}))
             if any(node.get("status") in {"submitting", "running"} for node in data.get("nodes", [])):
                 raise RuntimeError("旧版服务还有视频、图像或音频在生成。待生成结束后重新启动工作台以完成更新。")
+    if os.name == "nt":
+        raise RuntimeError("请先关闭旧版重子工作台的服务窗口，再运行新版启动脚本。")
     def listeners():
         return subprocess.run(["/usr/sbin/lsof", "-nP", "-t", "-a", f"-iTCP:{PORT}", "-sTCP:LISTEN"],
                               capture_output=True, text=True).stdout.split()
@@ -125,8 +135,7 @@ def replace_old_service():
 
 def ensure_server(upgrade=False):
     DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with (DATA / "startup.lock").open("a") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+    with exclusive_file(DATA / "startup.lock"):
         if online():
             if not upgrade:
                 return BASE
@@ -134,10 +143,17 @@ def ensure_server(upgrade=False):
             if online():
                 return BASE
         env = service_environment()
-        node = shutil.which("node", path=env["PATH"]) or "/usr/local/bin/node"
+        if os.name == "nt":
+            bundled_node = BUNDLED / "bin/node.exe"
+            node = str(bundled_node) if bundled_node.is_file() else shutil.which("node.exe")
+            if not node:
+                raise RuntimeError("请使用内置运行环境的 Windows 网页版，或安装 Node.js 24。")
+        else:
+            node = shutil.which("node", path=env["PATH"]) or "/usr/local/bin/node"
         with (DATA / "service.log").open("ab") as log:
             proc = subprocess.Popen([node, str(HERE / "server.mjs")], cwd=HERE, env=env,
-                     stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+                     stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=os.name != "nt",
+                     creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
         for _ in range(100):
             if online():
                 return BASE
@@ -277,7 +293,8 @@ def add_open_audio(board, query="", track_id="", kind="music", count=1, commerci
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="重子工作台本机画布")
     sub = parser.add_subparsers(dest="operation", required=True)
-    sub.add_parser("start", help="启动服务并输出侧栏地址")
+    start = sub.add_parser("start", help="启动服务并输出侧栏地址")
+    start.add_argument("--open", action="store_true", help="启动后打开系统浏览器")
     sub.add_parser("state", help="查询画布和当前节点").add_argument("--board", default="")
     new = sub.add_parser("new", help="创建空白画布")
     new.add_argument("title")
@@ -328,6 +345,9 @@ if __name__ == "__main__":
             operations = {"start": lambda: ensure_server(upgrade=True), "state": lambda: board_state(args.board),
                           "new": lambda: new_board(args.title, args.project), "note": lambda: add_note(args.board,args.title,args.text)}
             result = operations[args.operation]()
+            if args.operation == "start" and args.open:
+                import webbrowser
+                webbrowser.open(result)
             print(result if isinstance(result,str) else json.dumps(result, ensure_ascii=False, indent=2))
     except (ValueError, OSError, RuntimeError) as exc:
         parser.exit(1, str(exc)+"\n")

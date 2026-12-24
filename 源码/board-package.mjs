@@ -1,3 +1,4 @@
+import {python} from './workspace-folders.mjs';
 import {execFile} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {mkdtemp, readFile, rename, rm, stat, writeFile, copyFile} from 'node:fs/promises';
@@ -102,7 +103,7 @@ export function boardPackager({db, root, mediaDir, list, cuts, archive, getDefau
     };
     try {
       await writeFile(specPath, JSON.stringify({manifest, media: mediaList}), 'utf8');
-      await run('python3', [script, 'pack', specPath, outPath], {maxBuffer: 16 * 1024 * 1024});
+      await run(python, [script, 'pack', specPath, outPath], {maxBuffer: 16 * 1024 * 1024});
       await rm(specPath, {force: true});
       const info = await stat(outPath);
       return {
@@ -152,7 +153,7 @@ export function boardPackager({db, root, mediaDir, list, cuts, archive, getDefau
     try {
       let unpackOut;
       try {
-        const {stdout} = await run('python3', [script, 'unpack', zipPath, tempDir], {maxBuffer: 32 * 1024 * 1024});
+        const {stdout} = await run(python, [script, 'unpack', zipPath, tempDir], {maxBuffer: 32 * 1024 * 1024});
         unpackOut = JSON.parse(stdout);
       } catch (error) {
         throw Object.assign(Error((error.stderr || error.message).trim() || '画布包解析失败'), {status: 400});

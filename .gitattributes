@@ -3,3 +3,4 @@
 *.webp binary
 *.jpg binary
 *.icns binary
+*.cmd text eol=crlf

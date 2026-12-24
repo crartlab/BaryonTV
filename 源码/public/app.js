@@ -201,7 +201,7 @@ function nodeHTML(n,visual){
     ? '<div class="placeholder"><canvas class="workingWave" width="1" height="1" aria-hidden="true"></canvas><div class="workingCaption">'+icon(n.kind)+'<span>'+label+'</span></div></div>'
     : '<div class="placeholder">'+icon(n.kind)+'<span>'+label+'</span></div>';
  }
- if(state.workspaceFolders){
+ if(state.projectFolders||state.workspaceFolders){
   const target=n.file?({image:'图像',video:'视频',audio:'音频'})[n.kind]||'文件':
    n.kind==='generator'||n.kind==='desk'?'最新输出或画布文件':'画布文件';
   actions+=quick('reveal','在文件夹中显示'+target,'folder');

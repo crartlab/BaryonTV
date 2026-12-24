@@ -1,3 +1,4 @@
+import {python} from './workspace-folders.mjs';
 import {workspaceLayout} from './workspace-layout.mjs';
 import {execFile} from 'node:child_process';
 import {readFile, readdir, realpath, stat, lstat, access, mkdir, rename, rm, writeFile} from 'node:fs/promises';
@@ -133,7 +134,7 @@ export async function projectArchive(db, dataDir, appDir){
   async function runSync(board){
     const args=[path.join(appDir,'project_archive.py'),'sync'];
     if(board)args.push('--board',board);
-    await run('python3',args,{env:{...process.env,ZTV_DATA:dataDir}});
+    await run(python,args,{env:{...process.env,ZTV_DATA:dataDir}});
   }
   let last='',busy=false,lastError='';
   async function sync(){
@@ -154,7 +155,7 @@ export async function projectArchive(db, dataDir, appDir){
   setInterval(sync,15000).unref();
   setTimeout(sync,1000).unref();
   async function ensureDirectory(folder){
-    const trimmed=folder.replace(/\/+$/,'')||'/';
+    const trimmed=process.platform==='win32'?folder.replaceAll('/','\\').replace(/\\+$/,''):folder.replace(/\/+$/,'')||'/';
     const normalized=path.normalize(trimmed);
     const parts=trimmed.split(path.sep);
     if(!path.isAbsolute(normalized)||normalized!==trimmed||parts.includes('..')||parts.includes('.'))throw Error('项目文件夹路径无效');
@@ -168,6 +169,10 @@ export async function projectArchive(db, dataDir, appDir){
       return;
     }
     const grand=path.dirname(parent);
+    if(grand===legacyDefaultDocs&&parent===path.join(legacyDefaultDocs,'重子工作台')){
+      await mkdir(normalized,{recursive:true});
+      return;
+    }
     const existingGrand=await stat(grand).then(s=>s.isDirectory(),()=>false);
     if(!existingGrand||grand==='/'||grand==='/Volumes')throw Error('上级目录不存在，请确认磁盘已连接');
     await access(grand,constants.W_OK|constants.X_OK);
@@ -175,6 +180,11 @@ export async function projectArchive(db, dataDir, appDir){
   }
   async function directory(folder,{create=false}={}){
     if(typeof folder!=='string'||!path.isAbsolute(folder)||folder.includes('\0'))throw Error('请选择项目文件夹');
+    if(process.platform==='win32'){
+      if(!/^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)/.test(folder))throw Error('请输入带盘符的完整目录路径');
+      folder=folder.replaceAll('/','\\');
+      if(/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(path.basename(folder)))throw Error('该名称由 Windows 保留，请更换项目名称');
+    }
     const existing=await lstat(folder).catch(error=>{
       if(error.code!=='ENOENT')throw error;
       return null;
@@ -273,7 +283,7 @@ export async function projectArchive(db, dataDir, appDir){
     const set=new Set(['/','/Users','/Volumes',home,path.join(home,'Documents'),path.join(home,'Desktop'),path.join(home,'Downloads')]);
     if(defaultRoot)set.add(await realpath(defaultRoot).catch(()=>path.resolve(defaultRoot)));
     if(workspace)set.add(await realpath(workspace).catch(()=>path.resolve(workspace)));
-    if(set.has(resolved))return true;
+    if(resolved===path.parse(resolved).root||set.has(resolved))return true;
     if(path.dirname(resolved)==='/Volumes')return true;
     return false;
   }

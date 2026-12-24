@@ -439,7 +439,7 @@ func verifyWorkspace(_ app: DesktopWorkspace) {
                 print("通过：Mac 菜单创建音乐、默认纯音乐、编辑歌词与参数、提交、命名、画布内音频解码");exit(0)
             }
             if let testPath = env["CANVAS_TEST_PROJECT_FOLDER"], env["CANVAS_TEST_PORT"] != "47831" {
-                guard env["CANVAS_TEST_PORT"] != nil, URL(fileURLWithPath:testPath).resolvingSymlinksInPath().path.hasPrefix("/tmp/") else { exit(8) }
+                guard env["CANVAS_TEST_PORT"] != nil, URL(fileURLWithPath:testPath).resolvingSymlinksInPath().path.hasPrefix(URL(fileURLWithPath:"/tmp").resolvingSymlinksInPath().path+"/") else { exit(8) }
                 let path = testPath
                 func verify(_ js: String, _ label:String) async throws {
                     let result = try await app.controls.callAsyncJavaScript(js,arguments:["folder":path],in:nil,contentWorld:.page)
@@ -457,13 +457,14 @@ func verifyWorkspace(_ app: DesktopWorkspace) {
                 try await verify("""
                     const q=s=>document.querySelector(s);q('#workspaceSettings').click();
                     for(let i=0;i<80&&!q('[data-root]')?.textContent;i++)await new Promise(r=>setTimeout(r,40));
-                    return !!q('[data-current]')?.textContent && !!q('[data-root]')?.textContent && q('.menuKeys').querySelectorAll('details').length===2;
+                    return !!q('[data-current]')?.textContent && !!q('[data-root]')?.textContent && q('.menuKeys').querySelectorAll('details[data-provider]').length===4;
                     ""","原生目录桥与 API 设置")
                 capture("-settings")
                 try await verify("""
                     const q=s=>document.querySelector(s);q('#newProject').click();
                     q('input[name=title]').value='目录选择验收';
-                    q('.chooseRow button').click();
+                    if(!q('[data-custom-folder]') || !q('[data-default-folder]'))return false;
+                    q('[data-custom-folder]').click();
                     return !q('dialog[open]') && !!q('#welcome #providerKeys');
                     ""","新项目就地表单")
                 for _ in 0..<50 where app.window.attachedSheet == nil { try await Task.sleep(nanoseconds:50_000_000) }
@@ -484,7 +485,7 @@ func verifyWorkspace(_ app: DesktopWorkspace) {
                 let installed = try WorkspaceFolders(port:0).installCopy(in:target)
                 guard FileManager.default.fileExists(atPath:installed.appendingPathComponent("Contents/MacOS/Studio").path) else { exit(9) }
                 try FileManager.default.removeItem(at:target)
-                print("通过：公告、顶部下拉、路径、设置、双 API、选择器取消、新画布归档、安装副本签名");exit(0)
+                print("通过：公告、顶部下拉、路径、设置、四组 API、选择器取消、新画布归档、安装副本签名");exit(0)
             }
             let ui = try await run("""
                 document.querySelector('.enterStudio').click();

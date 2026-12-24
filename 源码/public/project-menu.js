@@ -1,12 +1,25 @@
 import {finishes,defaultFinish,finishUsage,applyFinish} from './node-finish.js';
 import {icon,boardMarks,boardColors} from './icons.js';
 
+// Paths belong to the service host, regardless of the browser's user agent.
+export function projectPathParts(folder){
+ const windows=/^(?:[a-z]:[\\/]|\\\\)/i.test(folder);
+ const sep=windows?'\\':'/';
+ const full=(windows?folder.replaceAll('/','\\'):folder).replace(windows?/[\\]+$/:/[/]+$/,'');
+ const last=full.lastIndexOf(sep);
+ return {full,sep,parent:last<0?'':full.slice(0,last),name:full.slice(last+1)};
+}
+export function projectPath(root,name){
+ const {full,sep}=projectPathParts(root);
+ return full+sep+name;
+}
+
 export function installProjectMenu({state,request,saveLayout,switchBoard,toast,restartWorkspace,refreshKeys}){
  const panel=document.querySelector('#projectMenu');
  const triggers={boards:document.querySelector('#boards'),create:document.querySelector('#newProject'),settings:document.querySelector('#workspaceSettings')};
  const keys=document.querySelector('#providerKeys'), keyHome=keys.parentNode, afterKeys=keys.nextElementSibling;
  const native=window.webkit?.messageHandlers?.workspaceFolders;
- const hasPicker=()=>Boolean(native||state.workspaceFolders);
+ const hasPicker=()=>Boolean(native||state.projectFolders||state.workspaceFolders);
  const folderAction=action=>native?native.postMessage({action}):request('/api/projects/folder','POST',{action});
  let mode='',generation=0,busy=false,boardTab='custom',sorting=null;
  let picker=null;
@@ -365,7 +378,7 @@ export function installProjectMenu({state,request,saveLayout,switchBoard,toast,r
     total.className='childCount';total.textContent=String(count);total.title=count+' 张子画布';
     b.append(total);
    }
-   b.title=board.title+' · '+(board.folder||(boardTab==='default'?'默认目录':'自定义目录'))+' · 拖动排序，或按 ⌥ ↑ / ↓';
+   b.title=board.title+' · '+(board.folder||(boardTab==='default'?'默认目录':'自定义目录'))+' · 拖动排序，或按 Alt / ⌥ ↑ ↓';
    b.setAttribute('aria-keyshortcuts','Alt+ArrowUp Alt+ArrowDown');
    bindBoardDrag(b,row,board,region);
    const top=button('TOP',e=>{
@@ -460,8 +473,8 @@ export function installProjectMenu({state,request,saveLayout,switchBoard,toast,r
   folder.querySelector('.folderPath').textContent=data.folder||'当前画布尚未绑定项目文件夹';
   if(data.folder){
    const actions=folder.querySelector('.folderActions');
-   if(data.finder){
-    const reveal=button('在 Finder 中打开',async()=>{try{await request('/api/projects/open','POST',{board:state.board});}catch(e){message(e);}});
+   if(data.finder||data.explorer){
+    const reveal=button(data.explorer?'在资源管理器中打开':'在 Finder 中打开',async()=>{try{await request('/api/projects/open','POST',{board:state.board});}catch(e){message(e);}});
     reveal.disabled=!data.available;actions.append(reveal);
    }
    if(!data.available&&hasPicker()){
@@ -558,67 +571,83 @@ export function installProjectMenu({state,request,saveLayout,switchBoard,toast,r
   const form=$('form'),name=form.elements.title,path=form.elements.folder,submit=form.querySelector('[type=submit]');
   $('.nameLabel').textContent=existing?'画布名称':'项目名称';name.placeholder=existing?'为这张画布命名':'为新项目命名';name.focus();
   submit.textContent=existing?'创建画布':'创建项目';
-  path.readOnly=Boolean(existing||hasPicker());path.value=existing||'';
+  path.readOnly=Boolean(existing||native);path.value=existing||'';
   const hint=$('.projectHint');
-  const defaultHint='画布和素材会归档到所选项目文件夹内。';
-  hint.textContent=defaultHint;
-  let defaultRoot='',usingDefault=false,customBtn=null,defaultBtn=null;
-  function updateModeState(){
-   if(customBtn)customBtn.setAttribute('aria-pressed',String(!usingDefault&&Boolean(path.value)));
-   if(defaultBtn)defaultBtn.setAttribute('aria-pressed',String(usingDefault));
-  }
+  const customHint='画布和素材会归档到所选项目文件夹内。';
+  const defaultHint='将在默认目录下按项目名称新建文件夹，归档画布与素材。';
+  let defaultRoot=state.defaultRoot||'',usingDefault=false,customBtn,defaultBtn;
   function syncDefaultPath(){
-   if(!usingDefault||!defaultRoot)return;
+   if(!usingDefault)return;
    const title=name.value.trim();
-   path.value=title?defaultRoot.replace(/\/+$/,'')+'/'+safeFolderName(title):defaultRoot;
+   path.value=defaultRoot&&title?projectPath(defaultRoot,safeFolderName(title)):defaultRoot;
+   path.title=path.value;
+   path.scrollLeft=path.scrollWidth;
+  }
+  function setMode(useDefault){
+   usingDefault=useDefault;
+   path.title=path.value;
+   syncDefaultPath();
+   customBtn?.setAttribute('aria-pressed',String(!usingDefault&&!!path.value));
+   defaultBtn?.setAttribute('aria-pressed',String(usingDefault));
+   hint.textContent=usingDefault?defaultHint:customHint;
+   message('');
   }
   name.addEventListener('input',syncDefaultPath);
+  hint.textContent=customHint;
   async function choose(){
    const selected=await folderAction('chooseProject');
-   if(!selected||generation!==ticket)return false;
-   usingDefault=false;
-   path.value=selected;hint.textContent=defaultHint;message('');
-   if(!name.value.trim())name.value=selected.split('/').filter(Boolean).at(-1)||'';
-   updateModeState();
-   return true;
+   if(!selected||ticket!==generation)return false;
+   path.value=selected;
+   path.scrollLeft=path.scrollWidth;
+   if(!name.value.trim())name.value=projectPathParts(selected).name;
+   setMode(false);return true;
   }
-  if(hasPicker()&&!existing){
-   const loadSettings=()=>folderAction('settings').then(paths=>{
-    if(generation===ticket&&paths?.defaultRoot){
-     defaultRoot=paths.defaultRoot;
-     path.placeholder=defaultRoot+' 内或其他位置';
-     defaultBtn.title='使用默认目录：'+defaultRoot;
-     if(usingDefault)syncDefaultPath();
-    }
-    return defaultRoot;
+  if(!existing){
+   // The server supplies the default path even when no native picker is available.
+   const loadRoot=async()=>{
+    const paths=hasPicker()?await folderAction('settings'):await info();
+    if(ticket!==generation)return;
+    if(!paths?.defaultRoot)throw Error('无法读取默认目录，请选择文件夹或输入完整路径。');
+    state.defaultRoot=defaultRoot=paths.defaultRoot;
+    defaultBtn.title='使用默认目录：'+defaultRoot;
+    syncDefaultPath();
+   };
+   customBtn=button(native?'自定义目录…':'选择文件夹…',async()=>{
+    if(busy)return;
+    busy=true;submit.disabled=true;
+    try{
+     await choose();
+    }catch(e){
+     if(ticket!==generation)return;
+     path.readOnly=false;path.focus();path.select();
+     message('无法打开选择器，请直接输入项目文件夹的完整路径。'+e.message);
+    }finally{busy=false;submit.disabled=false;}
    });
-   customBtn=button('自定义目录…',async()=>{if(busy)return;try{await choose();}catch(e){message(e);}});
    customBtn.dataset.customFolder='true';
+   customBtn.title='自定义目录，选择本机或外置盘的文件夹';
    defaultBtn=button('默认目录',async()=>{
     if(busy)return;
     try{
-     const root=defaultRoot||await loadSettings();
-     if(!root||generation!==ticket)return;
-     usingDefault=true;
-     syncDefaultPath();
-     updateModeState();
-     hint.textContent='将在默认目录下创建该项目文件夹并直接归档画布与素材。';
-     message('');
+     if(!defaultRoot)await loadRoot();
+     if(ticket!==generation)return;
+     setMode(true);
      if(!name.value.trim())name.focus();
-    }catch(e){message(e);}
+    }catch(e){if(ticket===generation)message(e);}
    });
    defaultBtn.dataset.defaultFolder='true';
-   updateModeState();
    $('.chooseRow').append(customBtn,defaultBtn);
-   loadSettings().catch(message);
+   path.addEventListener('input',()=>setMode(false));
+   setMode(!native);
+   loadRoot().catch(e=>{if(ticket===generation&&usingDefault&&!defaultRoot)message(e);});
   }
   form.onsubmit=async event=>{
    event.preventDefault();if(busy||!name.value.trim())return;
    busy=true;submit.disabled=true;
    try{
-    if(usingDefault)syncDefaultPath();
-    if(hasPicker()&&!path.value&&!(await choose()))return;
-    if(!path.value.trim())return;
+    if(usingDefault&&!defaultRoot)throw Error('暂时无法读取默认目录，请重新选择目录。');
+    syncDefaultPath();
+    if(!existing&&native&&!path.value&&!(await choose()))return;
+    if(!path.value.trim())throw Error('请选择项目文件夹或输入完整路径。');
     const payload={title:name.value.trim(),projectFolder:path.value};
     if(existing){if(existingCategory)payload.category=existingCategory;}
     else{payload.category=usingDefault?'default':'custom';if(usingDefault)payload.createFolder=true;}
@@ -683,15 +712,19 @@ export function installProjectMenu({state,request,saveLayout,switchBoard,toast,r
   if(!hasPicker())return;
   const dirs=document.createElement('div');dirs.className='folderInfo';
   dirs.innerHTML='<h3>目录</h3><div class="settingRow"><strong>工作台安装目录</strong><button class="action" data-install>安装到其他目录…</button><p class="folderPath" data-current></p><p class="projectHint" data-copy-path hidden></p></div><div class="settingRow"><strong>默认项目目录</strong><button class="action" data-default>选择目录…</button><p class="folderPath" data-root></p></div>';
+  if(!native&&!state.workspaceFolders)dirs.querySelector('[data-install]').closest('.settingRow').remove();
   wrap.append(dirs);
   function show(paths){
    if(!paths||generation!==ticket)return;
-   $('[data-current]').textContent=paths.install;$('[data-root]').textContent=paths.defaultRoot;
-   const copy=$('[data-copy-path]');copy.hidden=!paths.installedCopy||paths.installedCopy===paths.install+'/重子工作台.app';
+   $('[data-root]').textContent=paths.defaultRoot;
+   if($('[data-current]'))$('[data-current]').textContent=paths.install||'';
+   state.defaultRoot=paths.defaultRoot;
+   const copy=$('[data-copy-path]');if(!copy)return;
+   copy.hidden=!paths.installedCopy||paths.installedCopy===paths.install+'/重子工作台.app';
    if(!copy.hidden)copy.textContent='已安装副本，可从此处启动：'+paths.installedCopy;
   }
   for(const [selector,action] of [['[data-install]','install'],['[data-default]','setDefault']])
-   $(selector).onclick=async()=>{try{show(await folderAction(action));}catch(e){message(e);}};
+   if($(selector))$(selector).onclick=async()=>{try{show(await folderAction(action));}catch(e){message(e);}};
   show(await folderAction('settings'));
  }
  async function showRename(ticket,target){
@@ -715,16 +748,10 @@ export function installProjectMenu({state,request,saveLayout,switchBoard,toast,r
   function computeFolderChange(nextTitle){
    if(!isDefault||!boardObj.folder)return null;
    const clean=safeFolderName(nextTitle);
-   const folder=boardObj.folder.replace(/\/+$/,'');
-   const slash=folder.lastIndexOf('/');
-   const parent=slash>0?folder.slice(0,slash):'';
-   const rootNorm=defaultRoot.replace(/\/+$/,'');
-   if(rootNorm&&parent===rootNorm){
-    const nextPath=parent+'/'+clean;
-    if(nextPath!==folder)return {from:folder,to:nextPath};
-    return null;
-   }
-   return {from:folder,to:folder+'/'+clean};
+   const {full:folder,parent}=projectPathParts(boardObj.folder);
+   const base=defaultRoot&&parent===projectPathParts(defaultRoot).full?defaultRoot:folder;
+   const nextPath=projectPath(base,clean);
+   return nextPath===folder?null:{from:folder,to:nextPath};
   }
   function updateState(){
    const nextTitle=name.value.trim();

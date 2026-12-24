@@ -1,7 +1,7 @@
 import {compared,evaVideo,videoQuote} from './public/video-rates.js';
 import {latestOutput,outputPosition} from './public/output-layout.js';
 import http from 'node:http';
-import {workspaceFolder,getDefaultRoot} from './workspace-folders.mjs';
+import {workspaceFolder,getDefaultRoot,projectFolders,python,revealPath} from './workspace-folders.mjs';
 import {projectArchive} from './project-archive.mjs';
 import {videoPrompt,videoPromptBody} from './public/video-prompt.js';
 import {noteLimits} from './public/note-size.js';
@@ -621,7 +621,7 @@ const server=http.createServer(async(req,res)=>{
     const boards=await archive.decorateBoards(rawBoards,defaultRoot);
     const id=q.get('board')||boards[0]?.id;
     const nodes=id?list(board(id)):[];
-    return json(res,{app:'重子工作台',release:buildInfo,nodeFinish:archive.layout.finish(),boards,board:id,nodes,grs:keyReady,keyMode,eva:evaReady,evaKeyMode:eva.keyMode,minimax:minimaxReady,minimaxKeyMode,aliyun:aliyunReady,aliyunKeyMode:happywan.keyMode,localSpeech,workspaceFolders:process.platform==='darwin',defaultRoot,mjStyle:id?(mjDefaults.get(id)||null):null,visualPromptRule:id?(visualRule.get(id)?.suffix||''):'',models:grs.models,catalog,imageUpscale,trim:Boolean(ffmpeg),roughcut:id?cuts.draft(id):null});
+    return json(res,{app:'重子工作台',release:buildInfo,nodeFinish:archive.layout.finish(),boards,board:id,nodes,grs:keyReady,keyMode,eva:evaReady,evaKeyMode:eva.keyMode,minimax:minimaxReady,minimaxKeyMode,aliyun:aliyunReady,aliyunKeyMode:happywan.keyMode,localSpeech,workspaceFolders:process.platform==='darwin',projectFolders,defaultRoot,mjStyle:id?(mjDefaults.get(id)||null):null,visualPromptRule:id?(visualRule.get(id)?.suffix||''):'',models:grs.models,catalog,imageUpscale,trim:Boolean(ffmpeg),roughcut:id?cuts.draft(id):null});
   }
   const disconnectRoute=p.match(/^\/api\/boards\/([-\w]+)\/disconnect$/);
   if(disconnectRoute&&req.method==='POST')return json(res,disconnect(board(disconnectRoute[1]),await read(req)));
@@ -739,13 +739,13 @@ const server=http.createServer(async(req,res)=>{
     return json(res,{boards:selectionTransaction(()=>archive.layout.change(boards,board(id),data))});
   }
   if(req.method==='GET' && p==='/api/projects'){
-    return json(res,{...await archive.info(q.get('board'),await getDefaultRoot(true)),finder:process.platform==='darwin'});
+    return json(res,{...await archive.info(q.get('board'),await getDefaultRoot(true)),finder:process.platform==='darwin',explorer:process.platform==='win32'});
   }
   if(req.method==='POST' && p==='/api/projects/open'){
     const d=await read(req);
     const {folder,available}=await archive.info(board(d.board));
-    if(!available||process.platform!=='darwin')fail('项目目录暂时无法打开');
-    await new Promise((resolve,reject)=>execFile('/usr/bin/open',[folder],error=>error?reject(error):resolve()));
+    if(!available||!projectFolders)fail('项目目录暂时无法打开');
+    await revealPath(folder);
     return json(res,{opened:true});
   }
   if(req.method==='POST' && p==='/api/projects/rebind'){
@@ -765,7 +765,7 @@ const server=http.createServer(async(req,res)=>{
     });
     let archiveWarning='';
     try{await archive.runSync(id);}catch{archiveWarning='项目文件夹已更新，归档同步将稍后自动重试。';}
-    return json(res,{...await archive.info(id,defaultRoot),finder:process.platform==='darwin',...(archiveWarning?{archiveWarning}:{})});
+    return json(res,{...await archive.info(id,defaultRoot),finder:process.platform==='darwin',explorer:process.platform==='win32',...(archiveWarning?{archiveWarning}:{})});
   }
   const boardExportRoute=p.match(/^\/api\/boards\/([-\w]+)\/export$/);
   if(boardExportRoute && !write){
@@ -1149,16 +1149,15 @@ const server=http.createServer(async(req,res)=>{
   if(nodePath){
     const n=get(nodePath[1]);
     if(req.method==='POST'&&nodePath[2]==='/reveal'){
-      if(process.platform!=='darwin')fail('请在 Mac 工作台中打开 Finder');
+      if(!projectFolders)fail('系统不支持打开本机目录');
       // Resolve only stored nodes. A generator or desk may have several completed outputs.
       const target=['generator','desk'].includes(n.kind)
         ? list(n.board).findLast(c=>c.parent===n.id&&c.file&&(!c.status||c.status==='ready'))??n
         : n;
-      const file=await new Promise((resolve,reject)=>execFile('python3',
+      const file=await new Promise((resolve,reject)=>execFile(python,
         [path.join(root,'project_archive.py'),'locate-node',target.id],{env:{...process.env,ZTV_DATA:dataDir}},
         (error,stdout,stderr)=>error?reject(Error(stderr.trim()||'无法定位素材文件')):resolve(stdout.trimEnd())));
-      await new Promise((resolve,reject)=>execFile('/usr/bin/open',['-R',file],
-        error=>error?reject(Error('Finder 未能显示这个素材文件')):resolve()));
+      await revealPath(file,true);
       return json(res,{opened:true});
     }
     if(req.method==='POST'&&nodePath[2]==='/audio'){

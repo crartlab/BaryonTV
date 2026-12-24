@@ -2,7 +2,7 @@
 import argparse
 from contextlib import closing
 from datetime import date
-import fcntl
+from local_runtime import exclusive_file
 import json
 import os
 from pathlib import Path
@@ -40,7 +40,7 @@ def manifest_board_id(directory):
     if not manifest.is_file():
         return None
     try:
-        return json.loads(manifest.read_text()).get('id')
+        return json.loads(manifest.read_text(encoding='utf-8')).get('id')
     except (OSError, ValueError):
         return None
 
@@ -78,7 +78,7 @@ def external_board_dir(project, title, board_id):
 
 
 def write_text(path, contents):
-    if path.is_file() and path.read_text() == contents:
+    if path.is_file() and path.read_text(encoding='utf-8') == contents:
         return
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.写入-', delete=False, mode='w', encoding='utf-8') as tmp:
         name = Path(tmp.name)
@@ -107,10 +107,10 @@ def register_project(root, folder, title):
     brief = project / '项目说明.md'
     if not brief.exists():
         template = root / '90_制作系统/模板/项目说明模板.md'
-        text = template.read_text().replace('# 项目名 项目说明', '# ' + title + ' 项目说明').replace('- 项目目录：', '- 项目目录：' + folder)
+        text = template.read_text(encoding='utf-8').replace('# 项目名 项目说明', '# ' + title + ' 项目说明').replace('- 项目目录：', '- 项目目录：' + folder)
         write_text(brief, text)
     index = root / INDEX
-    text = index.read_text()
+    text = index.read_text(encoding='utf-8')
     if folder not in text:
         marker = '\n## 新项目登记规则'
         if text.count(marker) != 1:
@@ -164,7 +164,7 @@ def locate_media(node_id, root, registry, kind=None):
             board_dir = child(child(folder, STAGES[-2]), binding['画布目录'])
         manifest = child(board_dir, '画布.json') if board_dir else None
         if manifest and manifest.is_file():
-            snapshot = json.loads(manifest.read_text())
+            snapshot = json.loads(manifest.read_text(encoding='utf-8'))
             if snapshot.get('id') == board_id:
                 if not file:
                     return manifest
@@ -212,7 +212,7 @@ def archive_board(root, registry, b, request, nodes, media, roughcut, mj_style=N
     for group in GROUPS:
         child(board, group).mkdir(exist_ok=True)
     manifest = board / '画布.json'
-    previous = json.loads(manifest.read_text()) if manifest.exists() else {}
+    previous = json.loads(manifest.read_text(encoding='utf-8')) if manifest.exists() else {}
     if previous and previous.get('id') != board_id:
         raise ValueError(f'画布归属冲突 {board}')
     assets = previous.get('assets', {})
@@ -287,16 +287,15 @@ def main():
     cli.add_argument('--board', help='仅同步指定画布')
     args = cli.parse_args()
     config = DATA/'project-archive.json'
-    root = Path(json.loads(config.read_text())['workspace']) if config.is_file() else None
+    root = Path(json.loads(config.read_text(encoding='utf-8'))['workspace']) if config.is_file() else None
     available = root and (root/INDEX).is_file() and (root/REGISTRY).is_file()
     if args.command.startswith('locate-'):
-        registry = json.loads((root/REGISTRY).read_text()) if available else {}
+        registry = json.loads((root/REGISTRY).read_text(encoding='utf-8')) if available else {}
         kind = None if args.command == 'locate-node' else args.command.split('-', 1)[1]
         print(locate_media(args.title, root, registry, kind))
         return
-    with (DATA/'project-archive.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        registry = json.loads((root/REGISTRY).read_text()) if available else {}
+    with exclusive_file(DATA/'project-archive.lock'):
+        registry = json.loads((root/REGISTRY).read_text(encoding='utf-8')) if available else {}
         owners = [(v['项目目录'].casefold(),v['画布目录'].casefold()) for v in registry.values()]
         if len(owners) != len(set(owners)):
             raise ValueError('两个画布绑定了相同的归档目录')

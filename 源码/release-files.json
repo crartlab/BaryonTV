@@ -3,6 +3,7 @@
     "启动重子工作台.command",
     "使用许可.txt",
     "canvas.py",
+    "local_runtime.py",
     "agent_mcp.py",
     "open_audio.py",
     "configure-key.py",

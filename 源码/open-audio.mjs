@@ -1,3 +1,4 @@
+import {python} from './workspace-folders.mjs';
 import {execFile} from 'node:child_process';
 import {createReadStream} from 'node:fs';
 import {rm} from 'node:fs/promises';
@@ -26,7 +27,7 @@ export function isAllowedAudioUrl(raw) {
 
 async function runBridge(appDir, dataDir, args, timeout = 30000) {
   try {
-    const {stdout} = await run('python3', [path.join(appDir, 'open_audio.py'), ...args], {
+    const {stdout} = await run(python, [path.join(appDir, 'open_audio.py'), ...args], {
       timeout,
       maxBuffer: 8 * 1024 * 1024,
       env: {...process.env, ZTV_DATA: dataDir},
