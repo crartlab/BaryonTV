@@ -1,4 +1,4 @@
-import {V9,JM,X,mjLines,mjEstimate,mjName,jmSize} from './mj-lines.js';
+import {V9,mjLines,mjEstimate,mjName} from './mj-lines.js';
 import {klingFramePrompt,klingPairPrompt,defaultFramePrompt} from './cinema-skills.js';
 import {compared,evaVideo,videoQuote,videoIssue} from './video-rates.js';
 import {museIssue} from './muse.js';
@@ -15,7 +15,6 @@ export function mjTaskCaption(n){
  if(n.status==='failed'&&/\[upstream\]/i.test(n.error||''))return 'EVA 上游失败 · 查看详情';
  return '';
 }
-const mjModes={imagine:'生成',variation:'变化 V',upsample:'放大 U'};
 const songModes={instrumental:'纯音乐',auto:'歌曲 · 自动作词',lyrics:'歌曲 · 自填歌词'};
 function canStyle(n){
  return n.kind==='image'&&n.file&&n.status==='ready'&&n.config?.route==='midjourney'&&n.remote&&Number.isInteger(n.evaIndex);
@@ -32,7 +31,7 @@ export const evaEditor={
   const title='<label>曲名（可选）<input name="songTitle" maxlength="100" value="'+safe(v.songTitle||'')+'"></label>';
   if(route==='eva-responses')return '<p class="videoPrice">每百万 Token 输入约 ¥0.42，输出约 ¥2.10。图片输入请选 GRS AI 的 Responses 接口。</p>';
   if(route==='eva-music')return select('musicMode','音乐类型',{instrumental:'纯音乐（尽量无人声）',auto:'歌曲 · 自动作词'},v.musicMode??'instrumental')+
-    '<p class="videoPrice">每次 1 首，约 ¥0.35。仅使用文字描述，纯音乐仍可能含人声。自填歌词请选择 MiniMax 官方线路。</p>';
+    '<p class="videoPrice">每次 1 首，约 ¥0.35。仅使用文字描述，纯音乐仍可能含人声。自填歌词请选择 Suno。</p>';
   if(route==='eva-banana')return select('thinkingLevel','思考强度',{minimal:'低',medium:'中',high:'高'})+
     select('background','背景',{auto:'自动',opaque:'不透明',transparent:'透明 PNG'})+
     '<p class="bananaInfo" aria-live="polite"></p>';
@@ -46,7 +45,7 @@ export const evaEditor={
    for(const n of state.nodes)if(canStyle(n))choices['image:'+n.id]=n.title;
    if(image&&!choices[ref])choices[ref]='原图不可用，请更换';
    const pick=select('stylePick','风格参考 · --sref',choices,custom?'custom':ref);
-   return '<p class="mjLineInfo" aria-live="polite"></p>'+select('mjAction','出图方式',mjModes)+
+   return '<p class="mjLineInfo" aria-live="polite"></p>'+select('mode','生成速度',{relax:'Relax',fast:'Fast'},v.mode??'relax')+
     number('stylize','风格化',0,1000,100)+number('chaos','变化度',0,100,0)+number('seed','种子',0,4294967295,'')+
     '<section class="mjStyle">'+pick+
     '<label>风格码或公开图片直链<input name="sref" maxlength="1800" placeholder="数字码或 https://…/image.png" value="'+safe(custom?ref:'')+'"></label>'+
@@ -70,14 +69,14 @@ export const evaEditor={
    if(!line)return;
    cfg.mjTransport=line.transport;
    cfg.variant=line.variant;
-   if(cfg.model!==V9)cfg.mjAction='imagine';
-   if(cfg.model!==V9||cfg.mjAction!=='imagine'){
-    for(const name of ['stylePick','sref','sw','seed','stylize','chaos'])delete cfg[name];
+   cfg.mjAction='imagine';
+   if(cfg.model!==V9){
+    for(const name of ['mode','stylePick','sref','sw','seed','stylize','chaos'])delete cfg[name];
     return;
    }
    const mode=cfg.stylePick;
    delete cfg.stylePick;
-   if(!mode||cfg.mjAction!=='imagine'){delete cfg.sref;delete cfg.sw;}
+   if(!mode){delete cfg.sref;delete cfg.sw;}
    else if(mode==='off'){cfg.sref='off';delete cfg.sw;}
    else {cfg.sref=mode==='custom'?(cfg.sref||'').trim().replace(/^--sref\s+/i,''):mode;cfg.sw=Number(cfg.sw??100);}
   }
@@ -88,9 +87,9 @@ export const evaEditor={
   const fields=form.elements, text=fields.text, btn=form.querySelector('.runRecipe');
   const hint=form.querySelector('.boardPromptRule'),summary=form.querySelector('.editorSummary');
   form.querySelector('.editorModel').textContent=cfg.route==='midjourney'?'Midjourney · EVA':'Suno v6 · EVA';
-  const mj=cfg.route==='midjourney', action=mj&&cfg.mjAction!=='imagine', separate=cfg.route==='suno-separate';
+  const mj=cfg.route==='midjourney', separate=cfg.route==='suno-separate';
   let ready=true,help='';
-  text.readOnly=action||separate;
+  text.readOnly=separate;
   text.hidden=text.readOnly;
   if(compared.includes(cfg.route)||evaVideo.includes(cfg.route)){
    const direct=cfg.route==='eva-wan'||cfg.route==='eva-h3';
@@ -186,33 +185,29 @@ export const evaEditor={
    if(!written&&ready)help='留空时使用默认动作「'+defaultFramePrompt(cfg,edges.map(e=>e.role))+'」输入自己的描述即可替换。';
   }else if(mj){
    const line=mjLines[cfg.model],infoBox=form.querySelector('.mjLineInfo');
-   const official=cfg.model===JM;
    if(!line){
-    infoBox.textContent='旧版本已停用。请选独立 V9 或官方 8.2 后再保存，旧输出将保留。';
+    infoBox.textContent='旧版本已停用。请选 Midjourney V9 后再保存，旧输出将保留。';
     summary.textContent='请先选择线路';
     return false;
    }
    const count=edges.filter(edge=>edge.role==='image').length;
-   const advanced=cfg.model===V9&&!action;
+   const advanced=cfg.model===V9;
    form.querySelector('.editorModel').textContent=mjName(cfg);
    const cost=mjEstimate(cfg);
-   const size=official&&line.ratios.includes(cfg.ratio)&&line.resolutions.includes(cfg.resolution)?jmSize(cfg.ratio,cfg.resolution):'';
-   const details=cfg.model===X?'X 按组计费，每组 4 张。仅支持普通参考图，风格参数及续作请选择独立 V9':official?(size+' · 每组预扣 4 张，按实际像素和张数结算'):cfg.resolution==='4K'?'4K 自动放大为单图':'1K / 2K 通常返回 4 张候选';
-   infoBox.textContent=action?'按原图序号续作，一次创建一个新任务。':
-    details+'。最多 '+line.images+' 张参考图。'+(count?'生成时上传至 EVA 临时图床。':'');
+   const details=(cfg.resolution==='2K'?'原生 2K HD':'标准 1K')+'，每次生成 4 张';
+   infoBox.textContent=details+'。最多 '+line.images+' 张参考图。'+(count?'生成时上传至 EVA 临时图床。':'');
    infoBox.title=cfg.model;
-   fields.mjAction.closest('label').hidden=cfg.model!==V9;
-   fields.ratio.closest('label').hidden=action;
+   fields.mode.closest('label').hidden=!advanced;
    for(const name of ['stylize','chaos','seed']){
     fields[name].closest('label').hidden=!advanced;
     fields[name].disabled=!advanced;
    }
    const mode=fields.stylePick.value,block=form.querySelector('.mjStyle');
    block.hidden=!advanced;
-   fields.sref.closest('label').hidden=action||mode!=='custom';
+   fields.sref.closest('label').hidden=mode!=='custom';
    fields.sref.disabled=!advanced||mode!=='custom';
    fields.sref.required=!fields.sref.disabled;
-   fields.sw.closest('label').hidden=action||!mode||mode==='off';
+   fields.sw.closest('label').hidden=!mode||mode==='off';
    fields.sw.disabled=!advanced||!mode||mode==='off';
    const current=state.mjStyle;
    if(!mode&&current)fields.sw.value=String(current.sw);
@@ -232,23 +227,18 @@ export const evaEditor={
    info.textContent=current?'画布默认 · '+styleName(current,state)+' · 权重 '+current.sw:'尚未设置画布风格';
    block.querySelector('.clearBoardStyle').hidden=!current;
    const apply=block.querySelector('.useBoardStyle');
-   apply.hidden=action||!mode||mode==='off';
+   apply.hidden=!mode||mode==='off';
    apply.disabled=!cfg.sref||!fields.sw.validity.valid;
    if(advanced&&mode==='custom'&&!cfg.sref){ready=false;help='请填写风格码或图片链接。';}
    const active=mode?cfg:current;
    if(advanced&&active?.sref?.startsWith('image:')&&!state.nodes.some(n=>n.id===active.sref.slice(6)&&canStyle(n))){
     help='风格原图不可用，请在参数中更换或关闭。';ready=false;
    }
-   btn.textContent=action?mjModes[cfg.mjAction]:'生成图像 ↗';
+   btn.textContent='生成图像 ↗';
    text.maxLength=12000;
-   text.placeholder='描述画面，可连接 '+line.images+' 张参考图。线路与画幅在参数中选择。';
+   text.placeholder='描述画面，可连接 '+line.images+' 张参考图。速度与画幅在参数中选择。';
    btn.title=cfg.model+' · '+cost+'，以 EVA 账单为准';
-   if(action){
-    const parent=state.nodes.find(n=>n.id===edges[0]?.source);
-    ready=edges.length===1&&count===1&&parent?.config?.model===V9&&canStyle(parent);
-    help=ready?'使用原始 V9 任务及图序。':'请连接一张本机已有的独立 V9 原始输出图。';
-    summary.textContent=mjModes[cfg.mjAction]+' · '+cfg.resolution+' · '+cost;
-   }else{
+   {
     summary.textContent=[cost,cfg.ratio,cfg.resolution,count+'/'+line.images+' 张参考'].join(' · ');
     const prompt=[...edges.filter(e=>e.role==='prompt').map(e=>state.nodes.find(n=>n.id===e.source)?.text),text.value].filter(Boolean).join('\n\n').trim();
     if(count>line.images){help='此线路最多接入 '+line.images+' 张参考图，现有连线已保留。';ready=false;}
@@ -283,7 +273,7 @@ export const evaEditor={
    btn.textContent=separate?'分离人声与伴奏 ↗':'续写音乐 ↗';
   }
   if(help){hint.hidden=false;hint.textContent=help;}
-  if(!mj||action)btn.title='通过个人 EVA 账户计费';
+  if(!mj)btn.title='通过个人 EVA 账户计费';
   if(!configured)summary.textContent='请在设置中配置 EVA API Key';
   return configured&&ready;
  }

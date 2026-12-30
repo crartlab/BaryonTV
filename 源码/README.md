@@ -6,18 +6,18 @@
 
 下载 Windows 版、macOS 版或网页版中的一种即可。Windows 版以 Edge 独立窗口打开，macOS 版为原生应用。网页版在本机浏览器中使用，内置 Windows x64 和 Apple 芯片 Mac 所需的运行环境。
 
-- Windows 10 / 11 x64（测试版）请完整解压。桌面版双击 `BaryonTV.cmd`，网页版双击 `Start-BaryonTV.cmd`。保留服务窗口。请先阅读[Windows 使用说明](../发布工具/Windows网页版说明.md)。下面涉及钥匙串、本机配音、剪映直连及 MCP 的步骤仅适用于 Mac。
+- Windows 10 / 11 x64（测试版）请完整解压。桌面版双击 `BaryonTV.cmd`，网页版双击 `Start-BaryonTV.cmd`。保留服务窗口。请先阅读随包的《Windows 使用说明》。下面涉及钥匙串、本机配音、剪映直连及 MCP 的步骤仅适用于 Mac。
 - macOS 14 及以上（Apple 芯片）将「重子工作台.app」移入「应用程序」或按下文启动网页版。
 
 ## 首次启动（macOS）
 
 使用 Codex 或其他能访问本机文件的 AI 助手时，把工作台 ZIP 作为附件，将包根目录 `启动配置提示词.txt` 的正文复制给它。
 
-面向 Apple 芯片 Mac（macOS 14 或更新版本）的发行包内置 Node.js、Python、FFmpeg、FFprobe 和本机 MCP 组件。首次启动时不需要下载依赖。FFmpeg 已供剪辑预览、视频裁剪、音轨提取和导出使用。[第三方组件与许可](../发布工具/第三方组件.md) 随包提供。
+面向 Apple 芯片 Mac（macOS 14 或更新版本）的发行包内置 Node.js、Python、FFmpeg、FFprobe 和本机 MCP 组件。首次启动时不需要下载依赖。FFmpeg 已供剪辑预览、视频裁剪、音轨提取和导出使用。[第三方组件与许可](runtime/第三方组件.md) 随包提供。
 
 1. 将 ZIP 完整解压到固定目录，保留程序旁边的 `runtime` 文件夹。
 2. 双击「启动重子工作台.command」。也可在解压目录运行 `./runtime/arm64/python/bin/python3 -B -E canvas.py start`，然后在浏览器或 Codex 侧栏打开返回的地址。
-3. 阅读公告并进入工作台。需要在线生成时，使用自己的平台账号和 API Key。阿里云百炼还需要同一业务空间的 API Host。
+3. 阅读公告并进入工作台。需要在线生成时，使用自己的平台账号和 API Key。
 
 已有 Intel Mac 网页版用户可继续使用自己安装的 Node.js 24、Python 3.10+ 和 FFmpeg。
 
@@ -25,7 +25,7 @@
 
 每次打开或刷新都会显示启动公告。进入画布后，点左上角 BaryonTV 标志可再次打开。作者署名为「疯兔」。本软件源码公开，非商业使用免费，禁止商用。版权所有 © 2026 郑州火种文化创意有限公司。详见随包《使用许可》。
 
-启动公告和设置均提供 GRS AI、MiniMax、阿里云百炼及 EVA 的个人配置入口。请按需创建自己的密钥，保存到当前 macOS 用户的登录钥匙串。环境变量也支持 `GRSAI_API_KEY`、`MINIMAX_API_KEY` 和 `EVA_API_KEY`。百炼另需业务空间专属域名。账户入口见 [GRS AI](https://grsai.com/zh/dashboard)、[MiniMax](https://platform.minimax.cn/console/home)、[阿里云百炼](https://bailian.console.aliyun.com/cn-beijing/settings/workspace) 和 [EVA](https://www.eveapis.com/dashboard/overview)。
+在启动公告或设置中配置 GRS AI 和 EVA。Mac 可将密钥保存到登录钥匙串，Windows 使用用户环境变量 GRSAI_API_KEY 和 EVA_API_KEY。
 
 在公告的「使用支持」可扫描疯兔的微信二维码，点击二维码可查看原图。启动配置提示词随分发包保存在「启动配置提示词.txt」。维护者可在 `public/announcement.json` 编辑署名、联系方式与 `setupPrompt`，替换 `public/support-qr.png` 可更新联系二维码。分发给学员时，请仅提供程序源码和公共品牌素材，个人的画布数据、媒体、钥匙串、环境配置和示例项目需单独保管。
 
@@ -149,11 +149,7 @@ GRS AI 的请求与返回字段见 [Nano Banana](https://qmy27nhsd9.apifox.cn/45
 
 在「添加节点」选择标有 GRS AI 的「HappyWan 视频生成」，可生成 2–45 秒的 480p、720p 或 1080p 视频。参考视频和音频各自总长最多 45 秒，首尾帧单独使用。「图像生成」默认使用 `nano-banana-3`、4K 和 auto 画幅，可在「参数」里改为 1K、2K 或指定画幅，可用提示词要求拆层并输出透明 PNG。两者使用自己的 GRS AI Key。
 
-### 阿里云 HappyWan 视频
-
-在「设置 → 配置阿里云百炼 · HappyWan」填写百炼业务空间的 API Host 和同空间的 API Key，保存到本机登录钥匙串。通过环境变量运行时，同时设置 `DASHSCOPE_API_HOST` 和 `DASHSCOPE_API_KEY`。密钥由本机服务读取，Mac 版与网页版共用。专属域名可以从[百炼业务空间管理](https://bailian.console.aliyun.com/cn-beijing/settings/workspace)复制。
-
-双击画布空白处选择「HappyWan 视频生成」，或从素材拖线创建。默认标准版、720p、5 秒，可选优速版、分辨率、画幅和同步声音。可只写提示词，或接入首尾帧、参考图、视频和音频。在「参数」里把参考图的输入用途切换为首帧或尾帧。选择「编辑视频」会跟随原片画幅与时长，选择「延长视频」可指定时长。生成后，视频下载到本机并在同一画布创建输出。计费归属所配置的百炼账户。[阿里云 API 文档](https://help.aliyun.com/zh/model-studio/happywan-video-generation-api-reference)
+旧版 MiniMax 官方音乐和阿里云百炼 HappyWan 直连已停用。旧节点可在「参数 → 接口」中手动切换。已保存密钥及历史作品保留。
 
 ### Nano Banana 3 · EVA
 
@@ -165,9 +161,9 @@ GRS AI 的请求与返回字段见 [Nano Banana](https://qmy27nhsd9.apifox.cn/45
 
 「参数」里的「接口」可以指定平台。自动比价按 2026 年 12 月 24 日的公开人民币价格计算，不含账号折扣。新节点优先低价，旧节点和手动指定的接口保持原配置。运行时只向选定的平台提交一次，结果保留实际型号。先在设置中配置相应密钥。
 
-- **HappyWan** 的视频快捷入口优先选 EVA，默认 720p、5 秒。4–45 秒内，按参考素材与时长选择 NV、标准按秒或按条。720p 无参考视频时，5 秒约 ¥1.19，19 秒起约 ¥4.50 一条。参考视频另计输入秒数。2–3 秒可选 GRS AI 或百炼，编辑与延长请选百炼。
+- **HappyWan** 的视频快捷入口优先选 EVA，默认 720p、5 秒。4–45 秒内，按参考素材与时长选择 NV、标准按秒或按条。720p 无参考视频时，5 秒约 ¥1.19，19 秒起约 ¥4.50 一条。参考视频另计输入秒数。2–3 秒可选 GRS AI。
 - **Wan 3.0、MiniMax H3** 在已配置的 GRS AI 和 EVA 之间比较。Wan 的 EVA AC 仅限 720p，按条计价。H3 会考虑首尾帧、时长和参考视频。选择固定接口可限定素材发送的平台。
-- **MiniMax Music 3** 在「音乐生成」里优先用 EVA 文字描述版，每首约 ¥0.35，纯音乐仍可能含人声。自填歌词请选官方线路。Suno 的续写和分轨保留原入口。
+- **MiniMax Music 3** 在「音乐生成」里优先用 EVA 文字描述版，每首约 ¥0.35，纯音乐仍可能含人声。自填歌词请选 Suno。Suno 的续写和分轨保留原入口。
 - **GPT-6.2 Sol** 在「接口」中可选 EVA 纯文本，按百万 Token 计费，输入约 ¥0.42、输出约 ¥2.10。需要图片输入时使用 GRS AI 的 Responses 接口。
 
 ### EVA · Muse 2 视频生成
@@ -193,16 +189,15 @@ GRS AI 的请求与返回字段见 [Nano Banana](https://qmy27nhsd9.apifox.cn/45
 
 双击空白画布添加节点，也可从素材右侧拖线到空白处选择兼容节点。
 
-- **Midjourney** 在「图像生成」中使用统一入口。新建默认 V9 线路 X、1K，可接最多 5 张普通参考图。有画布风格时优先独立 V9。「8.2 · 官方渠道」支持 1K、2K，最多 20 张普通参考图。可在「参数 → 线路」切换到「V9 · 独立线路」，支持 1K、2K、4K，最多 5 张参考图。三条线路按连线顺序读取输入，切换后请检查画幅和分辨率。
-- **旧节点** 若显示「旧节点 · 请选择线路」，请先选择线路并保存，再按需运行。旧图和原任务记录保留。保存节点不会提交生成任务。
-- **续作与排错** 将一张带原任务号的独立 V9 输出连到独立 V9 节点，选择「变化 V」或「放大 U」。双击结果可查看生成详情。提交中断或待核实时先查 [EVA 任务日志](https://www.eveapis.com/usage-logs/task)，避免重复提交。
+- **Midjourney** 在「图像生成 → Midjourney」使用 EVA 的 midjourney-v9。默认 Relax、1K、16:9，可选 Fast 或原生 2K HD。每组生成四张，最多连接四张普通参考图。
+- 旧版常规生成节点按 V9 打开，原 4K 选项改为 2K。请先核对参数，超过四张的参考图需要手动调整。旧版变化和放大操作已停用，已生成的图片和原任务号保留。 提交中断后请先核对 [EVA 任务日志](https://www.eveapis.com/usage-logs/task)。
 - **Suno 音乐生成** 默认纯音乐。可在参数中改为自动作词或自填歌词。自填时在提示词中描述曲风，在歌词栏填写正文。按平台实际返回数量分别生成音频卡，可直接试听或拖入剪辑台。
 - **Suno 音乐续写** 连接一版歌曲，在参数中填写早于原曲结束的起点秒数，在提示词中填写续写歌词。输出为续写片段。
 - **Suno 人声伴奏分离** 连接一段音乐即可运行。按返回的音轨标识区分人声和伴奏，连接剪辑台时人声进入音效轨，伴奏进入音乐轨。
 
 续写和分离优先使用所选 Suno 版本的原任务。其他本地音频将在点击运行后上传至 EVA，支持 MP3、M4A、WAV、OGG，文件上限 10 MB。请使用已获授权的素材。画布导出的 `.ztv` 包不包含个人密钥和原任务编号，重新导入的图片可作普通参考图，无法继续原任务的 U/V 操作。
 
-独立 V9 默认跟随本画布的 MJ 风格设置。悬停 Midjourney 原生输出图，点击调色盘即可设为画布风格参考。在独立 V9 节点的「参数 → 风格参考」中也可以单独选图、填数字风格码或公开 HTTPS 图片直链，或选择「本节点关闭」。风格权重范围为 0–1000，默认 100。官方 8.2 和 V9 X 仅使用普通参考图。
+V9 默认跟随本画布的 MJ 风格设置。悬停 Midjourney 原生输出图，点击调色盘即可设为画布风格参考。在V9 节点的「参数 → 风格参考」中也可以单独选图、填数字风格码或公开 HTTPS 图片直链，或选择「本节点关闭」。风格权重范围为 0–1000，默认 100。
 
 接口说明见 [Midjourney](https://www.eveapis.com/docs/published/midjourney-api) 和 [Suno](https://www.eveapis.com/docs/published/audio-tts-asr-music-api)。
 

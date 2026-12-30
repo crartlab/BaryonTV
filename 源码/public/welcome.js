@@ -7,7 +7,7 @@ export function installWelcome({state,request,update,onEnter}){
   const saved=document.createElement('div');saved.className='keySaved';saved.hidden=true;
   saved.innerHTML='<span class="keyMask" role="img" aria-label="已隐藏的 API Key">••••••••••••</span><button type="button" class="action copyKey">复制 Key</button><button type="button" class="action replaceKey">更换</button>';
   form.before(saved);form.after(feedback);
-  return {id,details,form,key:form.elements.apiKey,label:{eva:'EVA API Key',grs:'GRS AI Key',minimax:'MiniMax API Key',aliyun:'阿里云百炼连接'}[id],
+  return {id,details,form,key:form.elements.apiKey,label:{eva:'EVA API Key',grs:'GRS AI Key'}[id],
     hint:details.querySelector('.keyHint'),feedback,saved,copy:saved.querySelector('.copyKey'),replace:saved.querySelector('.replaceKey'),
     instructions:details.querySelector('.envInstructions'),editing:false};
  });
@@ -55,7 +55,6 @@ export function installWelcome({state,request,update,onEnter}){
    p.replace.hidden=mode!=='keychain';
    p.replace.textContent=p.editing?'取消更换':'更换';
    p.form.hidden=mode!=='keychain'||(configured&&!p.editing);
-   if(p.id==='aliyun'&&mode==='environment'&&!state.aliyun)p.hint.textContent='请检查百炼业务空间专属域名及 API Key';
    p.instructions.hidden=mode!=='environment'&&mode!=='manual';
   }
  }
@@ -98,7 +97,7 @@ export function installWelcome({state,request,update,onEnter}){
     check.disabled=true;p.feedback.textContent='正在查询模型列表…';
     try{
      const m=await request('/api/settings/eva-check','POST',{});
-     p.feedback.textContent=[['Nano Banana 3',m.banana3],['Muse 2 多分辨率',m.museFlexible],['Muse V2 1080p',m.muse],['Muse V2 720p',m.muse720],['Kling 4.5 Preview',m.kling],['Kling 4.5 线路 L',m.klingLineL],['Kling 4.5 特价线路 A',m.klingLineA],['HappyWan NV',m.happyNV],['HappyWan 按秒',m.happy],['HappyWan 按条',m.happyRequest],['Wan AC',m.wanAC],['H3',m.h3],['H3 帧控制',m.h3Frames],['Muse 2 L',m.museStable],['MJ V9 X',m.mjX],['MJ V9',m.mjV9],['MJ 8.2 官方',m.mjOfficial],['GPT-6.2 Sol',m.sol],['MiniMax Music 3',m.music3],['Suno v6',m.suno],['Suno 分轨',m.stems]].map(([name,ok])=>name+(ok?' 已列出':' 未列出')).join(' · ');
+     p.feedback.textContent=[['Nano Banana 3',m.banana3],['Muse 2 多分辨率',m.museFlexible],['Muse V2 1080p',m.muse],['Muse V2 720p',m.muse720],['Kling 4.5 Preview',m.kling],['Kling 4.5 线路 L',m.klingLineL],['Kling 4.5 特价线路 A',m.klingLineA],['HappyWan NV',m.happyNV],['HappyWan 按秒',m.happy],['HappyWan 按条',m.happyRequest],['Wan AC',m.wanAC],['H3',m.h3],['H3 帧控制',m.h3Frames],['Muse 2 L',m.museStable],['MJ V9',m.mjV9],['GPT-6.2 Sol',m.sol],['MiniMax Music 3',m.music3],['Suno v6',m.suno],['Suno 分轨',m.stems]].map(([name,ok])=>name+(ok?' 已列出':' 未列出')).join(' · ');
     }catch(err){p.feedback.textContent=err.message;}
     finally{check.disabled=false;}
    };
@@ -120,7 +119,7 @@ export function installWelcome({state,request,update,onEnter}){
   submit.disabled=true;
   const key=p.key.value.trim();p.key.value='';p.feedback.textContent='正在保存…';
   try{
-   await request('/api/settings/'+p.id+'-key','POST',{key,...(p.id==='aliyun'?{host:p.form.elements.host.value.trim()}:{})});
+   await request('/api/settings/'+p.id+'-key','POST',{key});
    state[p.id]=true;p.editing=false;keyState();p.feedback.textContent='已配置，已保存到本机登录钥匙串。';
    await update(true).then(keyState,()=>{});
   }catch(err){p.feedback.textContent=err.message;}

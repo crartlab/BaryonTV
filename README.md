@@ -31,15 +31,17 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 ## 下载与安装
 
-**[v1.2.80 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.80)**　·　[更新说明](docs/更新说明-v1.2.80.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
+**[v1.2.81 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.81)**　·　[更新说明](docs/更新说明-v1.2.81.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
+
+本版将 Midjourney 统一为 EVA V9，默认 Relax、1K，可切换原生 2K HD。仪表盘与密钥设置保留 GRS AI 和 EVA。使用旧版 MiniMax 官方音乐或阿里云百炼 HappyWan 直连节点时，请先在「参数 → 接口」手动切换。已生成的作品和历史记录保留。
 
 选一个版本，完整解压后按下表启动。要在浏览器或 Codex 侧栏使用，直接下载网页版即可。
 
 | 下载 | 适用环境 | 完整解压后启动 |
 | --- | --- | --- |
-| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.80/BaryonTV-1.2.80-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
-| [macOS 版 · 107 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.80/BaryonTV-1.2.80-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
-| [网页版 · 236 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.80/BaryonTV-1.2.80-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
+| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.81/BaryonTV-1.2.81-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
+| [macOS 版 · 107 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.81/BaryonTV-1.2.81-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
+| [网页版 · 236 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.81/BaryonTV-1.2.81-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
 
 三个包都内置 Node.js、Python、FFmpeg 和 FFprobe。网页版包含两个系统的运行环境，在本机浏览器中使用。macOS 应用使用本机签名，未经 Apple 公证。
 
@@ -76,7 +78,7 @@ codex mcp add zhongzi-tv -- "$PWD/runtime/arm64/python/bin/python3" -B -E -s "$P
 
 > 在重子工作台新建一张「夜班车」画布。把末班车进站、乘客上车、车窗倒影、街灯远去写成四个分镜，横向排列。每个分镜下方连接一个视频生成节点，先让我检查提示词，暂不提交生成。
 
-[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.80.txt) · [源码构建](docs/构建.md)
+[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.81.txt) · [源码构建](docs/构建.md)
 
 ---
 

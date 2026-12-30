@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {config,validateInputs} from '../源码/catalog.mjs';
 import {requestBody} from '../源码/eva.mjs';
 import {videoQuote} from '../源码/public/video-rates.js';
-import {mjEstimate,X,V9,JM} from '../源码/public/mj-lines.js';
+import {mjEstimate,V9} from '../源码/public/mj-lines.js';
 
 const both={eva:true,grs:true};
 const make=(route,opts={})=>config({route,...opts},{newNode:true});
@@ -19,9 +19,9 @@ test('新节点优先低价线，旧节点、主动指定的画质和声音控�
  assert.equal(make('kling',{audio:false}).model,'kling-4.5-preview');
  assert.equal(config({route:'kling'}).model,'kling-4.5-preview');
  assert.equal(make('banana').resolution,'4K');
- assert.equal(make('midjourney').model,X);
+ assert.equal(make('midjourney').model,V9);
  assert.equal(make('midjourney',{sref:'123'}).model,V9);
- assert.equal(make('midjourney',{variant:'8.2'}).model,JM);
+ assert.throws(()=>make('midjourney',{variant:'8.2'}));
  assert.equal(mjEstimate(make('midjourney')),'¥0.45 / 4 张');
  assert.equal(make('muse',{resolution:'1080p'}).model,'muse-video-v2-1080p');
  assert.equal(make('muse',{duration:11}).model,'muse-video-2.0-L');
@@ -68,7 +68,7 @@ test('Wan 和 H3 只在相同规格、已配置平台间比较，不降级或丢
  assert.equal(h3('480p',3,[],{eva:true}),undefined);
  assert.equal(h3('1080p',5,['video']),'h3-video');
 });
-test('模拟 EVA 异步视频、MJ X 和 Music 3，验证上传字段、回查和无重复请求',async t=>{
+test('模拟 EVA 异步视频、MJ V9 和 Music 3，验证上传字段、回查和无重复请求',async t=>{
  const old=process.env.EVA_API_KEY;process.env.EVA_API_KEY='fixture-only';
  const dir=await mkdtemp(join(tmpdir(),'eva-rates-'));
  t.after(async()=>{if(old===undefined)delete process.env.EVA_API_KEY;else process.env.EVA_API_KEY=old;await rm(dir,{recursive:true,force:true});});
@@ -93,7 +93,7 @@ test('模拟 EVA 异步视频、MJ X 和 Music 3，验证上传字段、回查�
   ['eva-wan','wan3-720p-ac','image','reference_images'],
   ['eva-h3','h3-video-frames','firstFrame','first_frame'],
   ['muse','muse-video-2.0-L','image','reference_images'],
-  ['midjourney',X,'image','images'],
+  ['midjourney',V9,'image','images'],
   ['eva-music','minimax-music-3']]){
   const cfg=make(route,{model}),refs=role?[ref(role)]:[];
   if(role)await writeFile(join(dir,refs[0].node.file),'fixture');

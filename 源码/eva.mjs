@@ -1,4 +1,4 @@
-import {mjLines,V9,JM,X,jmSize} from './public/mj-lines.js';
+import {mjLines,V9,JM,isLocalMJ} from './public/mj-lines.js';
 import {execFile,spawnSync} from 'node:child_process';
 import {promisify} from 'node:util';
 import {stat,readFile} from 'node:fs/promises';
@@ -17,7 +17,7 @@ export {model as klingModel,lineL as klingLineL,lineA as klingLineA,lines as kli
 const exec=promisify(execFile);
 const origin=kling.origin;
 const musicTasks='/music/v1/tasks';
-const mj=mjLines[V9].endpoint, official=mjLines[JM].endpoint, suno='/senjix/suno/v1/tasks';
+const mj=mjLines[V9].endpoint, official='/v1/images/generations', suno='/senjix/suno/v1/tasks';
 export const bananaModel='gemini-nano-banana-3',bananaLimit=14;
 const bananaEndpoint='/v1/images/generations',bananaTasks='/v1/tasks';
 const authArgs=['find-generic-password','-s','studio.zhongzi.eva','-a','api'];
@@ -87,7 +87,7 @@ export function settings(d){
   };
   if(d.route==='eva-responses')return {};
   if(d.route==='eva-music'){
-    if(d.lyrics||d.tags)throw Error('EVA Music 3 只接收描述，自填歌词请选 MiniMax 官方线路');
+    if(d.lyrics||d.tags)throw Error('EVA Music 3 只接收描述，自填歌词请选 Suno');
     return {musicMode:choice(d.musicMode??'instrumental',['instrumental','auto'],'音乐类型')};
   }
   if(d.route==='eva-happywan')return {audio:choice(d.audio??true,[true,false],'同步声音')};
@@ -96,10 +96,11 @@ export function settings(d){
   if(d.route==='midjourney'){
     const line=mjLines[d.model];
     if(!line||(d.variant!=null&&d.variant!==line.variant)||d.speed!=null)
-      throw Error('请选择独立 V9 或官方 8.2，移除旧版速度与版本参数');
+      throw Error('请选择 Midjourney V9 并移除旧版速度与版本参数');
     const cfg={variant:line.variant,mjTransport:line.transport,
-      mjAction:choice(d.mjAction??'imagine',d.model===V9?['imagine','variation','upsample']:['imagine'],'出图方式')};
-    if(d.model===V9&&cfg.mjAction==='imagine'){
+      mjAction:choice(d.mjAction??'imagine',['imagine'],'出图方式')};
+    if(d.model===V9){
+      cfg.mode=choice(d.mode??'relax',['relax','fast'],'生成速度');
       cfg.stylize=integer(d.stylize??100,0,1000,'风格化');
       cfg.chaos=integer(d.chaos??0,0,100,'变化度');
       Object.assign(cfg,styleSettings(d,true));
@@ -160,16 +161,14 @@ export function validate(cfg,refs,submit){
   if(cfg.route==='kling'&&cfg.model===kling.lineL)kling.validatePair(media,submit);
   if(cfg.route==='midjourney'){
     if(!Object.hasOwn(mjLines,cfg.model)){
-      if(submit)throw Error('请先为旧节点选定 V9 或官方 8.2 线路并保存');
+      if(submit)throw Error('请先为旧节点选定 Midjourney V9 并保存');
       return;
     }
     const line=mjLines[cfg.model];
     if(media.length>line.images)throw Error(line.label+' 参考图上限为 '+line.images+' 张，请调整连线');
   }
-  if(continuation(cfg)){
-    if(media.length!==refs.length||media.length>1||(submit&&!media.length))throw Error('MJ 续作只需连接一张 Midjourney 输出图');
-    if(submit&&(media[0].node.config?.model!==V9||!validId(media[0].node.remote)||!Number.isInteger(media[0].node.evaIndex)||media[0].node.evaIndex<0||media[0].node.evaIndex>3))throw Error('请连接本机生成的独立 V9 输出图，普通图片请选择「生成」');
-  }else if(cfg.route==='suno-separate'||cfg.route==='suno-extend'){
+  if(continuation(cfg))throw Error('V9 不支持续作，请使用普通生成');
+  if(cfg.route==='suno-separate'||cfg.route==='suno-extend'){
     if(cfg.route==='suno-separate'&&media.length!==refs.length)throw Error('人声分离只接受音频');
     if(submit&&!media.length)throw Error('请接入一段待处理的音频');
   }
@@ -180,6 +179,7 @@ export function preflight(cfg,raw){
   return requestBody(cfg,raw,needsUrl?cfg.sref:undefined);
 }
 export function requestBody(cfg,raw,imageStyleUrl){
+  if(isLocalMJ(cfg))throw Error('个人订阅任务禁止转至 EVA');
   const prompt=raw.trim();
   if(cfg.route==='eva-responses'){
     if(!prompt)throw Error('请输入文本，或连接一张提示词便签');
@@ -216,14 +216,13 @@ export function requestBody(cfg,raw,imageStyleUrl){
   if(cfg.route==='midjourney'){
     if(!Object.hasOwn(mjLines,cfg.model))throw Error('不支持的 MJ 线路，请重新选择');
     const line=mjLines[cfg.model];
-    if(continuation(cfg))return null;
+    if(continuation(cfg))throw Error('V9 不支持续作，请使用普通生成');
+    if(!line.resolutions.includes(cfg.resolution)||!line.ratios.includes(cfg.ratio))throw Error('V9 分辨率或画幅无效');
     if(!prompt)throw Error('请描述画面或接入文本节点');
     if(prompt.length>line.limit)throw Error('MJ 提示词超过 '+line.limit+' 个 UTF-16 单元');
-    if(/(?:^|\s)--(?:fast|turbo|relax|r|repeat|video|quality|q|hd|sd|v|version|niji|ar|aspect|s|stylize|c|chaos|seed|sref|sw)(?=\s|=|$)|\{[^}]*,[^}]*\}/i.test(prompt))
+    if(/(?:^|\s)--(?:fast|turbo|relax|r|repeat|video|quality|q|p|cref|hd|sd|v|version|niji|ar|aspect|s|stylize|c|chaos|seed|sref|sw)(?=\s|=|$)|\{[^}]*,[^}]*\}/i.test(prompt))
       throw Error('请移除手写版本、速度、画幅、风格或批量指令，改用节点参数');
-    if(cfg.model===X)return {model:X,prompt,n:1,aspect_ratio:cfg.ratio,resolution:cfg.resolution};
-    if(cfg.model===JM)return {model:JM,prompt,size:jmSize(cfg.ratio,cfg.resolution),n:4};
-    const body={model:V9,prompt,ratio:cfg.ratio,resolution:cfg.resolution,stylize:cfg.stylize,chaos:cfg.chaos};
+    const body={model:V9,prompt,mode:choice(cfg.mode??'relax',['relax','fast'],'生成速度'),aspect_ratio:cfg.ratio,resolution:cfg.resolution,stylize:cfg.stylize,chaos:cfg.chaos};
     if(cfg.seed!==undefined)body.seed=cfg.seed;
     if(cfg.sref&&cfg.sref!=='off'){
       const {sref,sw}=styleSettings(cfg);
@@ -311,7 +310,7 @@ export async function check(){
   const data=await request(await apiKey(),'/v1/models');
   if(!Array.isArray(data.data))throw Error('EVA 未返回模型列表');
   const ids=new Set(data.data.map(m=>m.id));
-  return {banana3:ids.has(bananaModel),midjourney:ids.has(V9)||ids.has(JM)||ids.has(X),mjX:ids.has(X),mjV9:ids.has(V9),mjOfficial:ids.has(JM),suno:ids.has('suno-v6-music'),stems:ids.has('suno-v6-stems'),kling:ids.has(kling.model),klingLineL:ids.has(kling.lineL),klingLineA:ids.has(kling.lineA),
+  return {banana3:ids.has(bananaModel),midjourney:ids.has(V9),mjV9:ids.has(V9),suno:ids.has('suno-v6-music'),stems:ids.has('suno-v6-stems'),kling:ids.has(kling.model),klingLineL:ids.has(kling.lineL),klingLineA:ids.has(kling.lineA),
     sol:ids.has('gpt-6.2-sol'),music3:ids.has('minimax-music-3'),happyNV:ids.has('happywan-nv'),happy:ids.has('happywan'),happyRequest:ids.has('happywan-request'),
     wanAC:ids.has('wan3-720p-ac'),h3:ids.has('h3-video'),h3Frames:ids.has('h3-video-frames'),
     muse:ids.has(primary),museStable:ids.has(stable),muse720:ids.has(hd),museFlexible:ids.has(flexible)};
@@ -365,11 +364,6 @@ async function audioSource(key,node,folder,active){
   return {source_task_id:id,source_index:0};
 }
 
-function followUp(cfg,source){
-  if(cfg.model!==V9||source.config?.model!==V9||!validId(source.remote))throw Error('续作需要原始 V9 任务');
-  return {endpoint:mj+'/'+source.remote+'/actions',body:{model:V9,
-    operation:cfg.mjAction==='variation'?'variation':'upscale',index:source.evaIndex+1,resolution:cfg.resolution}};
-}
 export async function styleImageUrl(key,node){
   if(!validId(node?.remote)||!Number.isInteger(node.evaIndex)||node.evaIndex<0||node.evaIndex>3)
     throw Error('找不到 MJ 风格原图的任务序号');
@@ -411,6 +405,7 @@ async function addVideoMedia(body,key,refs,folder,active,route,ffmpeg){
   }
 }
 export async function submit(n,refs,folder,ffmpeg,active,source){
+  if(isLocalMJ(n.config))throw Error('个人订阅任务禁止转至 EVA');
   const cfg=n.config,input=refs.filter(r=>r.role!=='prompt');
   const banana=cfg.route==='eva-banana',image=banana||cfg.route==='midjourney';
   if(image||evaVideo.includes(cfg.route)||cfg.route==='muse'||cfg.route==='kling')validate(cfg,refs,true);
@@ -444,10 +439,8 @@ export async function submit(n,refs,folder,ffmpeg,active,source){
     endpoint=kling.videos;
     try{await addVideoMedia(body,key,input,folder,active,cfg.route,ffmpeg);}
     catch(error){error.notSubmitted=true;throw error;}
-  }else if(continuation(cfg)){
-    ({endpoint,body}=followUp(cfg,input[0].node));
   }else if(cfg.route==='midjourney'&&input.length){
-    body[cfg.model===JM?'image_urls':'images']=await uploadImages(key,input,folder,active);
+    body.images=await uploadImages(key,input,folder,active);
   }else if(endpoint===suno&&input.length){
     const source=input[0].node;
     if(cfg.route==='suno-extend'&&ffmpeg&&cfg.continueAt>=await durationOf(ffmpeg,localPath(folder,source)))
@@ -480,6 +473,7 @@ export function outputs(data,kind){
   }).sort((a,b)=>a.evaIndex-b.evaIndex);
 }
 export async function query(n){
+  if(isLocalMJ(n.config))throw Error('个人订阅任务禁止转至 EVA');
   if(!validId(n.remote))throw Error('EVA 任务号无效');
   const video=['kling','muse',...evaVideo].includes(n.config?.route);
   const image=n.kind==='image';

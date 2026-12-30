@@ -35,17 +35,17 @@ code,kbd{font: .9em ui-monospace,"SF Mono",monospace;background:#182230;border-r
 </section>
 <section id="generation"><h2>配置生成服务</h2>
 <p>本地画布和剪辑功能可以先用。需要在线生成时，在欢迎公告里展开对应设置，填写<strong>自己的 API Key</strong> 并保存。已进入画布时，点击左上角 BaryonTV 标志可重新打开公告，也可从顶栏齿轮进入设置。</p>
-<ul><li><strong>GRS AI</strong> 用于图像与视频生成。进入个人账户创建密钥，填入「配置我的 GRS AI Key」。<a href="https://grsai.com/zh/dashboard">GRS AI 控制台</a></li><li><strong>MiniMax</strong> 用于音乐等音频生成。将对应密钥填入「配置我的 MiniMax API Key」。<a href="https://platform.minimax.cn/console/home">MiniMax 控制台</a></li>
+<ul><li><strong>GRS AI</strong> 用于图像与视频生成。进入个人账户创建密钥，填入「配置我的 GRS AI Key」。<a href="https://grsai.com/zh/dashboard">GRS AI 控制台</a></li>
 <li><strong>EVA</strong> 支持 Nano Banana 3 和 Midjourney 图像，可灵 4.5、Muse 2、HappyWan、Wan 3.0 和 MiniMax H3 视频，以及 Suno、MiniMax Music 3 音乐和 GPT-6.2 Sol 纯文本。在 <a href="https://www.eveapis.com/dashboard/overview">EVA 控制台</a>创建 <code>default</code> 分组的密钥，保存到「配置 EVA」。点「检查模型权限」可查看可用模型。</li>
-<li><strong>阿里云百炼</strong> 用于 HappyWan 视频生成、编辑和延长。在「配置阿里云百炼 · HappyWan」中粘贴自己业务空间的 API Host 以及同一空间创建的 API Key，点击保存。<a href="https://bailian.console.aliyun.com/cn-beijing/settings/workspace">百炼业务空间管理</a></li></ul>
+</ul>
 <h3>Nano Banana 3 的两种接入方式</h3>
 <p>按 N →「图像生成」，按右侧标记选择 GRS AI 或 EVA。两者分别使用各自的密钥。空白画布「图像生成」和「banana3高清放大」仍使用 GRS AI。</p>
 <p>选择 EVA 后默认自动画幅、4K。在「参数」中可选 1K、2K、4K 或 8K，调整思考强度和背景。直接输入提示词，或再接入最多 14 张 PNG、JPG 或 WebP 参考图，单张不超过 20 MiB。按输入顺序描述每张图的用途，点「生成图像」才上传并提交，每次一张。遇到中断先核对 EVA 任务日志。</p>
 <h3>低价线路选择</h3>
 <p>「参数」里的「接口」可以指定平台。自动比价按 2026 年 12 月 24 日的公开人民币价格计算，不含账号折扣。新节点优先低价，旧节点和手动指定的接口保持原配置。运行时只向选定的平台提交一次，结果保留实际型号。先在设置中配置相应密钥。</p>
-<p><strong>HappyWan</strong> 的视频快捷入口优先选 EVA，默认 720p、5 秒。4–45 秒内，按参考素材与时长选择 NV、标准按秒或按条。720p 无参考视频时，5 秒约 ¥1.19，19 秒起约 ¥4.50 一条。参考视频另计输入秒数。2–3 秒可选 GRS AI 或百炼，编辑与延长请选百炼。</p>
+<p><strong>HappyWan</strong> 的视频快捷入口优先选 EVA，默认 720p、5 秒。4–45 秒内，按参考素材与时长选择 NV、标准按秒或按条。720p 无参考视频时，5 秒约 ¥1.19，19 秒起约 ¥4.50 一条。参考视频另计输入秒数。2–3 秒可选 GRS AI。</p>
 <p><strong>Wan 3.0、MiniMax H3</strong> 在已配置的 GRS AI 和 EVA 之间比较。Wan 的 EVA AC 仅限 720p，按条计价。H3 会考虑首尾帧、时长和参考视频。选择固定接口可限定素材发送的平台。</p>
-<p><strong>MiniMax Music 3</strong> 在「音乐生成」里优先用 EVA 文字描述版，每首约 ¥0.35，纯音乐仍可能含人声。自填歌词请选官方线路。Suno 的续写和分轨保留原入口。</p>
+<p><strong>MiniMax Music 3</strong> 在「音乐生成」里优先用 EVA 文字描述版，每首约 ¥0.35，纯音乐仍可能含人声。自填歌词请选 Suno。Suno 的续写和分轨保留原入口。</p>
 <p><strong>GPT-6.2 Sol</strong> 在「接口」中可选 EVA 纯文本，按百万 Token 计费，输入约 ¥0.42、输出约 ¥2.10。需要图片输入时使用 GRS AI 的 Responses 接口。</p>
 <h3>Muse 2 视频生成</h3>
 <p>按 <kbd>N</kbd>，选择「视频生成 → Muse 2」，再点「参数」选择线路。新节点默认 Muse V2 · 720p、16:9、5 秒。新增 Muse 2 线路 L，支持 720p、4–30 整秒和多素材参考，不接首尾帧。运行前可查看预计费用，实际费用以 EVA 账单为准。</p>
@@ -78,12 +78,11 @@ code,kbd{font: .9em ui-monospace,"SF Mono",monospace;background:#182230;border-r
 <p><strong>横版 16:9 或竖版 9:16</strong>　可选单排、三宫格、四宫格和六宫格。三张竖图拼横版可选三列一行。四宫格为两列两行，六宫格可选三列两行或两列三行。宫格按从左到右、从上到下的顺序排图。默认完整显示并补白，也可选「铺满裁切」。旧拼图沿用 16:9 横向单排。</p>
 <p><strong>原图直拼</strong>　可选单排、三宫格、四宫格和六宫格。横向先从左到右排，竖向先从上到下排。例如四宫格横向的 1、2 在上行，竖向的 1、2 在左列。六宫格横向为三列两行，竖向为两列三行。预览序号不会写进 PNG。同尺寸按原尺寸拼，混合尺寸或超大尺寸等比缩小，不裁切、不补底，保留透明度。二次拼接时，把上次的输出图和其他图片接入新拼图节点，选「原图直拼」。原图自带的白边仍会保留。</p>
 <h3>Midjourney 出图与风格参考</h3>
-<p>双击画布，选择「图像生成 → Midjourney」。新建节点默认使用 V9 线路 X 和 1K 分辨率，一组 4 张约 ¥0.45，最多 5 张普通参考图。画布已设风格参考时优先使用独立 V9。也可以在「参数 → 线路」中手动选择。若显示「EVA 待核实 · 已暂停查询」，双击输出查看任务号，先到 EVA 核对记录，避免重复提交。</p>
-<p><strong>旧版 MJ 节点</strong>　如果显示「旧节点 · 请选择线路」，请先在参数中选择线路，核对画幅和分辨率后保存。历史输出和原任务号保留。</p>
-<p><strong>选择线路</strong>　官方 8.2 支持 1K、2K 和最多 20 张普通参考图。独立 V9 支持 1K、2K、4K 和最多 5 张参考图。将一张带有原任务号的独立 V9 输出图连到新的独立 V9 节点，可选「变化 V」或「放大 U」。</p>
-<p><strong>独立 V9 风格参考</strong>　悬停本画布的 Midjourney 输出图，点调色盘可设为画布默认风格。也可以在独立 V9 节点的「参数 → 风格参考」里单独选图、输入数字风格码或公开图片直链。选「本节点关闭」可跳过画布风格。官方 8.2 和 V9 X 仅使用普通参考图。</p>
+<p>在「图像生成 → Midjourney」使用 EVA 的 midjourney-v9。默认 Relax、1K、16:9，可选 Fast 或原生 2K HD。每组生成四张，最多连接四张普通参考图。</p>
+<p>旧版常规生成节点按 V9 打开，原 4K 选项改为 2K。请先核对参数，超过四张的参考图需要手动调整。旧版变化和放大操作已停用，已生成的图片和原任务号保留。</p>
+<p><strong>V9 风格参考</strong>　悬停本画布的 Midjourney 输出图，点调色盘可设为画布默认风格。也可以在V9 节点的「参数 → 风格参考」里单独选图、输入数字风格码或公开图片直链。选「本节点关闭」可跳过画布风格。</p>
 <p><strong>Suno 音乐</strong>　选择「音乐生成 → Suno 音乐生成」，可做纯音乐、自动作词或自填歌词。将音频接入「音乐生成 → Suno 音乐续写」并设置起点，或接入「音频生成 → 人声伴奏分离」获取分轨。将结果连到剪辑台即可试听和剪辑。使用本地音频时，点击运行会将所选音频上传至 EVA，请确认有权使用。</p>
-<p><strong>阿里云 HappyWan 视频生成</strong>　双击画布空白处，选择「视频生成」中标有「阿里云百炼」的 HappyWan，写入镜头提示词。需要参考素材时，从素材卡拖线接入节点。在「参数」里选择 HappyWan 或 HappyWan Prime，核对模式、画幅和时长，再运行生成。完成的视频会回到这张画布。</p>
+<p>MiniMax 官方音乐与阿里云百炼 HappyWan 直连已停用。旧节点需在「参数 → 接口」中手动切换，历史作品保留。</p>
 <p>鼠标移到节点上，点右上角的文件夹图标。Finder 会选中这份图片、视频或音频，包括导入、修改、合成和剪辑导出的文件。优先定位项目归档，归档未就绪时定位本地副本。生成节点和剪辑台定位最近一份可用输出。文本节点或还没有文件的节点定位所属画布的「画布.json」。</p>
 <p><strong>banana3高清放大</strong>　在图片上点击放大图标，或从图片输出端拖线选择「图像生成 → banana3高清放大」。连接一张原图后点「开始放大」，通过自己的 GRS AI 账户调用 Nano Banana 3，画幅为 auto，分辨率为 4K。结果按原画幅输出，长边 4096 像素。</p>
 <p>拖动空白处平移画布，双指捏合缩放。按住 <kbd>⌘</kbd> 从空白处拖动可框选多个节点。选中节点后按退格键删除。</p>

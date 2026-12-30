@@ -1,4 +1,4 @@
-import {V9,JM,X,jmSize,mjLines,mjEstimate} from '../源码/public/mj-lines.js';
+import {V9,JM,X,mjLines,mjEstimate} from '../源码/public/mj-lines.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
@@ -8,8 +8,8 @@ import {config,validateInputs} from '../源码/catalog.mjs';
 import {mjReview,outputs,requestBody,saveResult} from '../源码/eva.mjs';
 import {mjTaskCaption} from '../源码/public/eva-editor.js';
 
-test('两条独立线路按 UTF-16 验证正文，拒绝混用旧速度、版本和分辨率',()=>{
-  for(const model of [V9,JM]){
+test('V9 按 UTF-16 验证正文，拒绝混用旧速度、版本和分辨率',()=>{
+  for(const model of [V9]){
     const cfg=config({route:'midjourney',model});
     const limit=mjLines[model].limit;
     const full='灯'.repeat(limit-2)+'🏮';
@@ -72,16 +72,14 @@ test('MJ 待核实优先于 99% 进度，保留原任务号',()=>{
 
 test('图像默认值、MJ 参数互斥和参考图上限',()=>{
   assert.deepEqual(config({route:'banana'},{newNode:true}),{route:'banana',model:'nano-banana-3',ratio:'auto',resolution:'4K'});
-  for(const model of [V9,JM]){
+  for(const model of [V9]){
     const cfg=config({route:'midjourney',model});
     const refs=Array.from({length:mjLines[model].images+1},(_,id)=>({node:{id,kind:'image',file:'A.png'},role:'image'}));
     validateInputs(cfg,refs.slice(1),true);
     assert.throws(()=>validateInputs(cfg,refs,true),/上限/);
     assert.throws(()=>requestBody(cfg,'test --repeat 3'),/批量/);
   }
-  const action=config({route:'midjourney',model:V9,mjAction:'upsample'});
-  assert.equal(action.resolution,'2K');
-  for(const model of [JM,'midjourney'])assert.throws(()=>validateInputs(action,[{role:'image',node:{config:{model},remote:'task_1',evaIndex:1}}],true),/独立 V9/);
+  assert.throws(()=>config({route:'midjourney',model:V9,mjAction:'upsample'}),/出图方式/);
 });
 test('Suno 不同模式、续写和分离',()=>{
   const make=d=>config({route:'suno',...d});
@@ -113,7 +111,7 @@ test('无后缀的二进制图像可落盘，下载不携带密钥',async t=>{
   assert.doesNotMatch(JSON.stringify(media),/access=/);
   await assert.rejects(saveResult({...item,url:'http://invalid.test'},'image',dir),/无效/);
 });
-test('模拟独立 V9 续作使用原序号，续写复用第二首，查询失败脱敏',async t=>{
+test('拒绝独立 V9 续作请求，续写复用第二首，查询失败脱敏',async t=>{
   const prev=process.env.EVA_API_KEY;
   process.env.EVA_API_KEY='fixture-token';
   t.after(()=>{if(prev===undefined)delete process.env.EVA_API_KEY;else process.env.EVA_API_KEY=prev;});
@@ -129,13 +127,12 @@ test('模拟独立 V9 续作使用原序号，续写复用第二首，查询失�
     return Response.json({status:'FAILURE',fail_reason:'fixture-token https://media.example/?access=test'});
   });
   const parent={config:config({route:'midjourney',model:V9}),remote:'task_1',evaIndex:2};
-  const result=await eva.submit({config:config({route:'midjourney',model:V9,mjAction:'upsample'}),text:''},[{role:'image',node:parent}],null,null,()=>{});
-  assert.equal(result.id,'task_2');
-  assert.deepEqual(posted[0],{model:V9,operation:'upscale',index:3,resolution:'2K'});
+  await assert.rejects(eva.submit({config:{...parent.config,mjAction:'upsample'},text:''},[{role:'image',node:parent}],null,null,()=>{}),/续作/);
+  assert.equal(posted.length,0);
   await eva.submit({config:config({route:'suno-extend',continueAt:3}),text:'续写歌词'},[{role:'audio',node:{config:config({route:'suno'}),remote:'task_1',evaIndex:1}}],null,null,()=>{});
-  assert.equal(posted[1].source_index,1);assert.equal(posted[1].source_task_id,'task_1');
+  assert.equal(posted[0].source_index,1);assert.equal(posted[0].source_task_id,'task_1');
   await assert.rejects(eva.query({kind:'audio',remote:'task_2'}),e=>e.message.includes('EVA')&&!/fixture-token|access=test/.test(e.message));
-  assert.equal(posted.length,2);
+  assert.equal(posted.length,1);
 });
 
 test('MJ 画布风格、节点覆盖、手写参数和续作隔离',async()=>{
@@ -144,7 +141,7 @@ test('MJ 画布风格、节点覆盖、手写参数和续作隔离',async()=>{
  const node=config({route:'midjourney',model:V9,seed:0});
  const saved=JSON.stringify(node);
  const run=resolveStyle(node,board,'a rooftop');
- assert.deepEqual(requestBody(run,'a rooftop'),{model:V9,prompt:'a rooftop',seed:0,sref:'100053',sw:200,ratio:'16:9',resolution:'1K',stylize:100,chaos:0});
+ assert.deepEqual(requestBody(run,'a rooftop'),{model:V9,prompt:'a rooftop',seed:0,sref:'100053',sw:200,mode:'relax',aspect_ratio:'16:9',resolution:'1K',stylize:100,chaos:0});
  assert.equal(JSON.stringify(node),saved);
  assert.equal(resolveStyle(node,null,'sky').sref,undefined);
  assert.equal(resolveStyle(node,board,'sky --sref 4').sref,undefined);
@@ -154,8 +151,7 @@ test('MJ 画布风格、节点覆盖、手写参数和续作隔离',async()=>{
  assert.equal(requestBody(resolveStyle(own,board,'sky'),'sky').sw,0);
  assert.throws(()=>resolveStyle(own,board,'sky --sref 4'),/重复/);
  for(const mjAction of ['upsample','variation']){
-   const cfg=config({...own,mjAction});
-   assert.equal(resolveStyle(cfg,board,'').sref,undefined);
+   assert.throws(()=>config({...own,mjAction}),/出图方式/);
  }
  assert.equal(resolveStyle(config({route:'suno'}),board,'song').sref,undefined);
  assert.equal(styleSettings({sref:'https://example.org/sample.png'}).sw,100);
@@ -191,40 +187,28 @@ test('第 2 张 MJ 产物只用作风格，签名 URL 不写入节点，失效�
  assert.equal(posted.length,1);
 });
 
-test('统一节点包含三条线路，所有可选画幅都能生成请求',async()=>{
+test('EVA 只保留 Midjourney V9，速度、画幅和原生 HD 都使用异步字段',async()=>{
   const {catalog}=await import('../源码/catalog.mjs');
   const {evaEditor}=await import('../源码/public/eva-editor.js');
-  assert.deepEqual(catalog.midjourney.models,[JM,V9,X]);
-  for(const model of ['midjourney','midjourney-fast','midjourney-turbo'])assert.throws(()=>config({route:'midjourney',model}));
-  for(const model of [V9,JM,X]){
-    const line=mjLines[model];
-    for(const ratio of line.ratios)for(const resolution of line.resolutions){
-      const cfg=config({route:'midjourney',model,ratio,resolution},{newNode:true});
-      assert.deepEqual(cfg,config(cfg));
-      const body=requestBody(cfg,'portrait');
-      assert.equal(body.model,model);assert.equal(body.mode,undefined);assert.equal(body.prompt,'portrait');
-      if(model===V9){assert.equal(body.ratio,ratio);assert.equal(body.resolution,resolution);}
-      else if(model===X)assert.deepEqual(body,{model:X,prompt:'portrait',aspect_ratio:ratio,resolution,n:1});
-      else{
-        assert.deepEqual(body,{model:JM,prompt:'portrait',n:4,size:jmSize(ratio,resolution)});
-        const [w,h]=body.size.split('x').map(Number),[a,b]=ratio.split(':').map(Number);
-        assert.equal(w*b,h*a);assert.equal(w*h>2100000,resolution==='2K');
-      }
-      const html=evaEditor.fields('midjourney',cfg,x=>x,{catalog,nodes:[]});
-      assert.doesNotMatch(html,/name="speed"|niji|Turbo/i);
-    }
+  assert.deepEqual(catalog.midjourney.models,[V9]);
+  assert.deepEqual(Object.keys(catalog.midjourney.lines),[V9]);
+  for(const model of [JM,X,'midjourney','midjourney-fast','midjourney-turbo'])assert.throws(()=>config({route:'midjourney',model}));
+  for(const ratio of mjLines[V9].ratios)for(const resolution of ['1K','2K'])for(const mode of ['fast','relax']){
+    const cfg=config({route:'midjourney',mode,ratio,resolution},{newNode:true});
+    assert.deepEqual(requestBody(cfg,'portrait'),{model:V9,prompt:'portrait',mode,aspect_ratio:ratio,resolution,stylize:100,chaos:0});
+    const html=evaEditor.fields('midjourney',cfg,x=>x,{catalog,nodes:[]});
+    assert.match(html,/name="mode"/);
+    assert.doesNotMatch(html,/mjAction|upsample|variation/);
   }
-  assert.throws(()=>config({route:'midjourney',model:JM,resolution:'4K'}));
-  assert.throws(()=>config({route:'midjourney',model:JM,mjAction:'upsample'}));
-  assert.equal(mjEstimate({model:JM,resolution:'1K'}),'约 ¥0.528 / 4 张');
-  assert.equal(mjEstimate({model:V9,resolution:'4K'}),'¥0.80 / 次');
+  for(const invalid of [{mode:'turbo'},{resolution:'4K'},{ratio:'auto'}])assert.throws(()=>config({route:'midjourney',...invalid}));
+  assert.equal(mjEstimate({model:V9,resolution:'1K'}),'¥0.45 / 4 张');
 });
 async function fixture(t,name){
   const prev=process.env.EVA_API_KEY; process.env.EVA_API_KEY='fixture-not-a-credential';
   t.after(()=>{if(prev===undefined)delete process.env.EVA_API_KEY;else process.env.EVA_API_KEY=prev;});
   return import('../源码/eva.mjs?'+name);
 }
-test('本机三图分片上传，两条线路依次取回各自结果，临时地址不写入节点',async t=>{
+test('本机三图分片上传，V9 生成并兼容旧版回查，临时地址不写入节点',async t=>{
   const {writeFile}=await import('node:fs/promises');
   const eva=await fixture(t,'uploads');
   const dir=await mkdtemp(join(tmpdir(),'eva-mj-'));t.after(()=>rm(dir,{recursive:true,force:true}));
@@ -248,30 +232,31 @@ test('本机三图分片上传，两条线路依次取回各自结果，临时�
     posted.push([path,JSON.parse(init.body)]);
     return Response.json({task_id:'task_'+posted.length},{headers:{'x-request-id':'request_t1'}});
   });
-  for(const model of [V9,JM]){
+  for(const model of [V9]){
     const cfg=config({route:'midjourney',model,seed:0,ratio:'1:1'});
     const result=await eva.submit({config:cfg,text:'portrait'},refs,dir,null,()=>{});
     assert.equal(result.status,'running');assert.equal(result.evaTrace.requestId,'request_t1');
     assert.doesNotMatch(JSON.stringify(result),/secret|credential/);
     const out=await eva.query({config:cfg,kind:'image',remote:result.id});
-    assert.equal(out.status,'succeeded');assert.equal(out.results.length,model===JM?2:1);
+    assert.equal(out.status,'succeeded');assert.equal(out.results.length,1);
   }
-  assert.deepEqual(seen,[0,1,2,0,1,2]);
+  const old=await eva.query({config:{route:'midjourney',model:JM},kind:'image',remote:'task_2'});
+  assert.equal(old.results.length,2);
+  assert.deepEqual(seen,[0,1,2]);
   assert.deepEqual(queries,['/midjourney/tasks/task_1','/v1/images/generations/task_2']);
   const urls=i=>[i,i+1,i+2].map(k=>'https://media.example/'+k+'?sign=secret');
-  assert.deepEqual(posted,[['/midjourney/tasks',{model:V9,prompt:'portrait',ratio:'1:1',resolution:'1K',seed:0,stylize:100,chaos:0,images:urls(1)}],
-   ['/v1/images/generations',{model:JM,n:4,prompt:'portrait',size:'1024x1024',image_urls:urls(4)}]]);
+  assert.deepEqual(posted,[['/midjourney/tasks',{model:V9,prompt:'portrait',mode:'relax',aspect_ratio:'1:1',resolution:'1K',seed:0,stylize:100,chaos:0,images:urls(1)}]]);
 });
-test('官方渠道接受即时成功或待核实，拒绝失败后自动切线，保留脱敏请求号',async t=>{
+test('V9 接受即时成功或待核实，拒绝失败后自动切线，保留脱敏请求号',async t=>{
   const eva=await fixture(t,'official');
-  const replies=[Response.json({data:[{url:'https://media.example/i.png'}]}),
-    Response.json({data:{task_id:'task_jm',status:'pending',requires_review:true}}),
+  const replies=[Response.json({status:'SUCCESS',id:'task_v9',data:[{url:'https://media.example/i.png'}]}),
+    Response.json({task_id:'task_v9',status:'pending',requires_review:true}),
     Response.json({error:{code:'invalid_request',message:'fixture-not-a-credential',task_id:'task_xyz'}},{status:400,headers:{'x-request-id':'request_400'}})];
   t.mock.method(globalThis,'fetch',async(url,init)=>{
-    assert.equal(url,'https://api.eveapis.com/v1/images/generations');
+    assert.equal(url,'https://api.eveapis.com/midjourney/tasks');
     assert.equal(init.method,'POST');return replies.shift();
   });
-  const start=()=>eva.submit({config:config({route:'midjourney',model:JM}),text:'portrait'},[],null,null,()=>{});
+  const start=()=>eva.submit({config:config({route:'midjourney',model:V9}),text:'portrait'},[],null,null,()=>{});
   assert.equal((await start()).status,'succeeded');
   assert.equal((await start()).status,'review');
   await assert.rejects(start(),e=>e.evaTrace.http===400&&e.evaTrace.requestId==='request_400'&&e.evaTrace.task==='task_xyz'&&e.evaTrace.code==='invalid_request'&&!e.message.includes('fixture-not'));
@@ -292,7 +277,7 @@ test('MJ V9 纯文字只在确定未发出时重连，拒绝重放不确定的�
   const run=()=>eva.submit({text:'Scientist',config:config({route:'midjourney',model:V9,ratio:'3:4',sref:'off',stylize:100,chaos:4})},[],null,null,()=>{});
   assert.equal((await run()).id,'task_ok');
   assert.deepEqual(received[0],received[1]);
-  assert.deepEqual(received[0],{model:V9,prompt:'Scientist',ratio:'3:4',resolution:'1K',stylize:100,chaos:4});
+  assert.deepEqual(received[0],{model:V9,prompt:'Scientist',mode:'relax',aspect_ratio:'3:4',resolution:'1K',stylize:100,chaos:4});
   await assert.rejects(run(),e=>!e.notSubmitted&&/提交 MJ .*ECONNRESET/.test(e.message)&&!e.message.includes('fixture-only'));
   assert.equal(received.length,3);
 });
@@ -314,17 +299,33 @@ test('素材读取断线后沿原地址恢复，不带凭证且不创建任务',
   assert.equal(reads,2);
 });
 
-test('新 MJ 默认 V9 X、1K，旧配置保留官方 8.2，显式选择 V9 时原样保留',async ()=>{
-  const {catalog}=await import('../源码/catalog.mjs');
-  assert.deepEqual(catalog.midjourney.defaults,{model:X,ratio:'16:9',resolution:'1K'});
+test('新 MJ 默认 Relax，历史生成节点按新线路读取，历史输出不改写',async()=>{
+  const {readNode,catalog}=await import('../源码/catalog.mjs');
+  assert.deepEqual(catalog.midjourney.defaults,{model:V9,ratio:'16:9',resolution:'1K',mode:'relax'});
   for(const newNode of [true,false]){
     const cfg=config({route:'midjourney'},{newNode});
-    assert.equal(cfg.model,newNode?X:JM);
-    assert.equal(cfg.resolution,'1K');
-    assert.equal(cfg.ratio,'16:9');
-    assert.deepEqual(requestBody(cfg,'portrait'),newNode?{model:X,prompt:'portrait',n:1,aspect_ratio:'16:9',resolution:'1K'}:{model:JM,prompt:'portrait',n:4,size:jmSize('16:9','1K')});
-    assert.equal(config({route:'midjourney',model:V9},{newNode}).model,V9);
+    assert.deepEqual(requestBody(cfg,'portrait'),{model:V9,prompt:'portrait',mode:'relax',aspect_ratio:'16:9',resolution:'1K',stylize:100,chaos:0});
   }
+  for(const model of [JM,X,V9]){
+    const old={kind:'image',remote:'existing',config:{route:'midjourney',model,ratio:'3:4',resolution:'4K'}};
+    assert.deepEqual(readNode(JSON.stringify(old)),old);
+    const curr=readNode(JSON.stringify({...old,kind:'generator'})).config;
+    assert.equal(config(curr).model,V9);
+    assert.equal(curr.ratio,'3:4');assert.equal(curr.resolution,'2K');
+  }
+});
+
+test('直连平台不再出现在新画布、密钥设置或仪表盘，保留第三方模型',async()=>{
+  const {visibleCatalog}=await import('../源码/catalog.mjs');
+  const routes=visibleCatalog([]);
+  const html=await readFile(new URL('../源码/public/index.html',import.meta.url),'utf8');
+  assert.doesNotMatch(html,/data-(dashboard|provider)="(minimax|aliyun)"|data-create="(music|happywan)"/);
+  for(const route of ['music','happywan']){
+    assert.throws(()=>config({route},{newNode:true}),/停用/);
+    assert.equal(routes[route],undefined);
+    assert.equal(visibleCatalog([{kind:'generator',config:{route}}])[route].retired,true);
+  }
+  for(const route of ['minimax','eva-h3','eva-music','grs-happywan','eva-happywan'])assert.ok(routes[route]);
 });
 
 test('Nano Banana 3 · EVA 与 GRS AI 互不改写，校验分辨率、参考图和参数',async()=>{

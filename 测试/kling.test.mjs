@@ -27,7 +27,7 @@ test('新视频默认勾选全部摄影指导，预览按目录顺序补充，�
   const ids=cinemaSkills.map(s=>s.id);
   assert.equal(ids.length,12);
   for(const [route,entry] of Object.entries(catalog)){
-    if(entry.kind!=='video')continue;
+    if(entry.kind!=='video'||entry.retired)continue;
     const cfg=config({route},{newNode:true});
     assert.deepEqual(cfg.cinemaSkill,ids);
     const result=composeVideoPrompt('她轻轻转身。',cfg);

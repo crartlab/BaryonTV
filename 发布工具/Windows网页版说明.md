@@ -17,6 +17,6 @@
 
 ## 在线模型与系统差异
 
-本地拼图及项目管理无需 API Key。在线生成按需在启动服务的用户环境中配置 GRSAI_API_KEY、EVA_API_KEY、MINIMAX_API_KEY 或 DASHSCOPE_API_HOST 和 DASHSCOPE_API_KEY，修改后重新启动服务。请勿将密钥写入发布包。Windows 包不含 macOS 钥匙串、本机配音、剪映直连或 MCP 依赖。使用剪辑台可先导出 MP4。
+本地拼图及项目管理无需 API Key。在线生成按需在启动服务的用户环境中配置 GRSAI_API_KEY 或 EVA_API_KEY，修改后重新启动服务。请勿将密钥写入发布包。Windows 包不含 macOS 钥匙串、本机配音、剪映直连或 MCP 依赖。使用剪辑台可先导出 MP4。
 
 本包已做路径模拟和文件校验，尚未完成 Windows 实机验收。源码公开，非商业使用免费，禁止商用。详见《使用许可》。

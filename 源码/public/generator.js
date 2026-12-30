@@ -28,7 +28,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  const q=s=>form.querySelector(s);
  const options=(values,current)=>values.map(v=>'<option '+(v===current?'selected':'')+' value="'+safe(v)+'">'+safe(v)+'</option>').join('');
  let base=node,edges=node.inputs.map(edge=>({...edge})),busy=false,conflict=false,retry=null;
- const routeOptions=Object.entries(state.catalog).map(([id,c])=>'<option value="'+safe(id)+'">'+safe(c.label)+'</option>').join('');
+ const routeOptions=Object.entries(state.catalog).filter(([id,c])=>!c.retired||id===node.config.route).map(([id,c])=>'<option value="'+safe(id)+'">'+safe(c.label)+(c.retired?'（已停用）':'')+'</option>').join('');
  form.innerHTML=`<div class="editorTop"><div class="modeTabs" role="group" aria-label="节点编辑">
    <button type="button" class="promptMode" aria-pressed="true">提示词</button>
    <button type="button" class="settingsMode" aria-expanded="false">参数</button></div>
@@ -286,13 +286,12 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
     renderInputs();return;
    }
    if(mj){
-    const {resolution,model,mjAction}=form.elements;
+    const {resolution,model}=form.elements;
     const line=c.lines[model.value];
     if(!line)return;
     if(!ratios.includes(field.value))toast('本线路不支持原画幅，已选 16:9');
     if(!line.resolutions.includes(resolution.value))toast('本线路不支持原分辨率，已选 1K');
     resolution.innerHTML=options(line.resolutions,resolution.value);
-    if(model.value!=='midjourney-v9')mjAction.value='imagine';
    }else if(c.lines&&!ratios.includes(field.value))toast('线路 L 仅支持横版或竖版，已选 16:9');
    field.innerHTML=options(ratios,field.value);
    summary();
@@ -369,15 +368,10 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   q('.runRecipe').title=local?'在本机生成普通话 M4A 音轨':'通过 GRS AI 计费生成';
   q('.runRecipe').textContent=route.singleImage?'开始放大 ↗':local?'生成配音':'运行生成 ↗';
   let configured=local?state.localSpeech:state.grs;
-  if(route.provider==='aliyun'){
-   configured=Boolean(state.aliyun);
-   q('.runRecipe').title='通过阿里云百炼计费生成';
-   if(!configured)q('.editorSummary').textContent='请在设置中配置百炼 API Host 和 API Key';
-  }
-  if(route.provider==='minimax-music'){
-   configured=Boolean(state.minimax);
-   musicEditor.update(form,configured);
-   if(configured)q('.editorSummary').textContent='MiniMax 官方 · 约 ¥1.00 / 首 · '+cfg.model;
+  if(route.retired){
+   configured=false;
+   q('.runRecipe').title='直连已停用';
+   q('.editorSummary').textContent='直连已停用，请在参数中切换接口';
   }
   if((cfg.route==='banana'||cfg.route==='banana-upscale')&&cfg.model==='nano-banana-3'&&configured)q('.editorSummary').textContent='GRS AI · 约 ¥0.07 / 张 · '+q('.editorSummary').textContent;
   if(route.provider==='eva'||route.provider==='compare')configured=evaEditor.update(form,cfg,state.eva,edges,state);

@@ -1,5 +1,5 @@
 import {stitchOptions,stitchIssue} from './public/stitch-layout.js';
-import {mjLines,V9,JM,X} from './public/mj-lines.js';
+import {mjLines,V9,LOCAL_MJ} from './public/mj-lines.js';
 import {allCinemaSkillIds,validCinemaSkill} from './public/cinema-skills.js';
 import {museCatalog,museIssue,primary,hd,stable,flexible} from './public/muse.js';
 import {happyLines} from './public/video-rates.js';
@@ -28,7 +28,7 @@ export const catalog={
  kling:{label:'可灵 Kling 4.5 · EVA 视频',title:'可灵 Kling 4.5 视频生成',kind:'video',provider:'eva',models:Object.keys(eva.klingLines),lines:eva.klingLines,modelRatios:{[eva.klingLineL]:eva.lineLRatios},
   ratios,res:['480p','1080p'],seconds:[4,45],frames:true,framesOnly:true,
   defaults:{model:eva.klingLineA,ratio:'16:9',resolution:'480p',duration:5}},
- happywan:{label:'HappyWan · 阿里云视频',kind:'video',provider:'aliyun',models:['happywan','happywan-prime'],ratios:['adaptive',...ratios],res:['720p','480p','1080p'],seconds:[2,45],image:50,audio:10,video:10,frames:true},
+ happywan:{retired:true,label:'HappyWan · 阿里云视频',kind:'video',provider:'aliyun',models:['happywan','happywan-prime'],ratios:['adaptive',...ratios],res:['720p','480p','1080p'],seconds:[2,45],image:50,audio:10,video:10,frames:true},
  agnes:{label:'Agnes · 视频',kind:'video',models:['agnes-video-2.5'],ratios,res:['720p','1080p','2k'],seconds:[4,12],image:5,audio:3,video:1e3,frames:true},
  minimax:{label:'MiniMax H3 · 视频',kind:'video',models:['minimax-h3'],ratios:['16:9','9:16'],res:['480p','768p','1080p'],seconds:[1,15],image:9,audio:3,frames:true},
  banana:{label:'Nano Banana · GRS AI',kind:'image',models:banana,ratios:[...imageRatios,'auto'],modelRatios:{'nano-banana-3':wideBananaRatios,'nano-banana-2':wideBananaRatios,'nano-banana-2.1':wideBananaRatios},image:1e3,res:['1K','2K','4K'],
@@ -43,14 +43,14 @@ export const catalog={
  images:{label:'OpenAI Images · 生成',kind:'image',models:pictures,ratios:imageRatios,image:1e3},
  edits:{label:'OpenAI Images · 编辑',kind:'image',models:pictures,image:1},
  midjourney:{label:'Midjourney · EVA',title:'Midjourney 图像生成',kind:'image',provider:'eva',
-  models:[JM,V9,X],lines:mjLines,ratios:mjLines[JM].ratios,res:mjLines[JM].resolutions,image:20,
-  modelRatios:{[X]:mjLines[X].ratios,[V9]:mjLines[V9].ratios,[JM]:mjLines[JM].ratios},
-  mjTransports:['tasks','images'],defaults:{model:X,ratio:'16:9',resolution:'1K'}},
+  models:[V9],lines:{[V9]:mjLines[V9]},ratios:mjLines[V9].ratios,res:mjLines[V9].resolutions,image:mjLines[V9].images,
+  modelRatios:{[V9]:mjLines[V9].ratios},mjTransports:['tasks'],
+  defaults:{model:V9,ratio:'16:9',resolution:'1K',mode:'relax'}},
  suno:{label:'Suno v6 · EVA 音乐生成',title:'Suno 音乐生成',kind:'audio',provider:'eva',models:['suno-v6-music']},
  'suno-extend':{label:'Suno v6 · EVA 音乐续写',title:'Suno 音乐续写',kind:'audio',provider:'eva',models:['suno-v6-music'],audio:1},
  'suno-separate':{label:'Suno v6 · EVA 人声伴奏分离',title:'人声伴奏分离',kind:'audio',provider:'eva',models:['suno-v6-music'],audio:1,noPrompt:true},
  'eva-music':{label:'MiniMax Music 3 · EVA',title:'MiniMax 音乐生成',kind:'audio',provider:'eva',models:['minimax-music-3']},
- music:{label:'MiniMax · 官方音乐生成',kind:'audio',provider:'minimax-music',models:['music-3.0','music-2.6']},
+ music:{retired:true,label:'MiniMax · 官方音乐生成',kind:'audio',provider:'minimax-music',models:['music-3.0','music-2.6']},
  speech:{label:'本机配音 · 普通话',kind:'audio',local:true,models:['系统语音 · 婷婷']},
  chat:{...text,label:'Chat Completions · 对话',models:['gemini-3.1-pro']},
  'eva-responses':{label:'GPT-6.2 Sol · EVA 纯文本',kind:'note',provider:'eva',models:['gpt-6.2-sol']},
@@ -58,6 +58,23 @@ export const catalog={
  gemini:{...text,label:'Gemini · 内容生成',models:['gemini-3.8-flash']},
  geminiStream:{...text,label:'Gemini · 流式内容',models:['gemini-3.8-flash']}
 };
+// Retired recipes are available only on boards that contain them, for inspection and manual switching.
+export function visibleCatalog(nodes){
+ const used=new Set(nodes.filter(n=>n.kind==='generator').map(n=>n.config.route));
+ return Object.fromEntries(Object.entries(catalog).filter(([id,c])=>!c.retired||used.has(id)));
+}
+// Project a saved generator onto the current line. Never rewrite outputs or pending task metadata.
+export function readNode(body){
+ const node=JSON.parse(body),c=node.config;
+ if(node.kind==='generator'&&c?.route==='midjourney'&&c.model!==LOCAL_MJ&&(!c.mjAction||c.mjAction==='imagine')){
+  const line=mjLines[V9];
+  node.config={...c,model:V9,variant:line.variant,mjTransport:line.transport,mjAction:'imagine',
+   ratio:line.ratios.includes(c.ratio)?c.ratio:'16:9',resolution:c.resolution==='4K'?'2K':c.resolution??'1K',
+   mode:c.mode==='fast'?'fast':'relax',stylize:c.stylize??100,chaos:c.chaos??0};
+  delete node.config.speed;
+ }
+ return node;
+}
 export const models=Object.values(catalog).filter(c=>!c.local&&!c.provider).flatMap(c=>c.models).filter((x,i,a)=>a.indexOf(x)===i);
 export const nativeRoutes=['wan','grs-happywan','agnes','minimax','banana','gpt'];
 export function config(d={}, {newNode=false}={}) {
@@ -66,14 +83,10 @@ export function config(d={}, {newNode=false}={}) {
  // The preset also accepts saved recipes from older clients, without reviving their Pro settings.
  if(route==='banana-upscale')return {route,model:c.models[0],ratio:c.ratios[0],resolution:c.res[0]};
  const defaults=newNode||route==='eva-banana'?c.defaults:undefined;
- if(route==='midjourney'&&d.model==='midjourney')throw Error('旧 MJ 节点请先选择独立 V9 或官方 8.2 并保存。旧任务无需重新生成。');
+ if(newNode&&c.retired)throw Error('此直连平台已停用，请选择 EVA 或 GRS AI');
  let fallback=defaults?.model??(route==='muse'?primary:c.models[0]);
  if(newNode&&!d.model){
   if(route==='kling'&&d.audio!==undefined)fallback=eva.klingModel;
-  if(route==='midjourney'){
-   if(d.sref||d.seed!=null||d.stylize!=null||d.chaos!=null||d.ratio==='auto'||(d.mjAction&&d.mjAction!=='imagine'))fallback=V9;
-   else if(d.variant==='8.2'||(d.ratio&&!mjLines[X].ratios.includes(d.ratio)))fallback=JM;
-  }
   if(route==='muse'){
    if(d.resolution==='480p'||(d.ratio&&!c.ratios.includes(d.ratio)))fallback=flexible;
    else if(d.resolution==='1080p')fallback=c.lines[primary].durations.includes(d.duration??5)?primary:flexible;
@@ -102,8 +115,7 @@ export function config(d={}, {newNode=false}={}) {
  if(route==='edits'&&d.imageUrl){const url=new URL(d.imageUrl);if(url.protocol!=='https:')throw Error('参考图地址需要 HTTPS');cfg.imageUrl=url.href;}
  if(c.res){
   const res=c.lines?.[model]?.resolutions??c.res;
-  const isV9Action=route==='midjourney'&&model===V9&&cfg.mjAction!=='imagine';
-  cfg.resolution=d.resolution??(isV9Action?'2K':defaultParams.resolution??res[0]);
+  cfg.resolution=d.resolution??defaultParams.resolution??res[0];
   if(!res.includes(cfg.resolution))throw Error('分辨率无效');
  }
  if(c.seconds){

@@ -5,7 +5,7 @@ import {workspaceFolder,getDefaultRoot,projectFolders,python,revealPath} from '.
 import {projectArchive} from './project-archive.mjs';
 import {videoPrompt,videoPromptBody} from './public/video-prompt.js';
 import {noteLimits} from './public/note-size.js';
-import {execFile,spawn,spawnSync} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
 import {closeSync,createReadStream,createWriteStream,openSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -19,7 +19,6 @@ import {fileURLToPath} from 'node:url';
 import {extOf,types,MAX,storeMedia,sendFile,findFFmpeg,nativeImages,durationOf,displayAspect,thumbnail,deskPreview,trimVideo,extractAudio} from './media.mjs';
 import {importClipboard} from './clipboard.mjs';
 import {listOpenAudioSources,searchOpenAudio,downloadOpenAudioToMedia,streamOpenAudio} from './open-audio.mjs';
-import {renderMusic,musicRequest,personalKey as minimaxKey} from './minimax-music.mjs';
 import {renderSpeech} from './speech.mjs';
 import {deskSize,lanes} from './public/desk-timeline.js';
 import {editDesks} from './edit-desk.mjs';
@@ -28,7 +27,7 @@ import {finishes,resolveFinish} from './public/node-finish.js';
 import * as eva from './eva.mjs';
 import * as grs from './grs.mjs';
 import * as happywan from './happywan.mjs';
-import {catalog,config,validateInputs} from './catalog.mjs';
+import {catalog,config,validateInputs,visibleCatalog,readNode} from './catalog.mjs';
 import {stitchImages} from './image-stitch.mjs';
 import {submitUpscale,finishUpscale} from './banana-upscale.mjs';
 import {Readable} from 'node:stream';
@@ -101,9 +100,9 @@ function noteDimensions(data,kind){
   }
   return dims;
 }
-function list(id){return db.prepare('SELECT body FROM nodes WHERE board=? ORDER BY rowid').all(id).map(r=>JSON.parse(r.body));}
-function all(){return db.prepare('SELECT body FROM nodes').all().map(r=>JSON.parse(r.body));}
-function get(id){const r=db.prepare('SELECT body FROM nodes WHERE id=?').get(id);if(!r)fail('节点不存在',404);return JSON.parse(r.body);}
+function list(id){return db.prepare('SELECT body FROM nodes WHERE board=? ORDER BY rowid').all(id).map(r=>readNode(r.body));}
+function all(){return db.prepare('SELECT body FROM nodes').all().map(r=>readNode(r.body));}
+function get(id){const r=db.prepare('SELECT body FROM nodes WHERE id=?').get(id);if(!r)fail('节点不存在',404);return readNode(r.body);}
 function save(record){
   record.version=(record.version||0)+1;
   db.prepare('INSERT INTO nodes VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body').run(record.id,record.board,JSON.stringify(record));
@@ -308,9 +307,10 @@ async function processJob(n,isNew=false,refs=null,styleSource=null) {
   if(work.has(n.id))return;
   work.add(n.id);
   try {
-    if(['speech','music','stitch'].includes(n.config?.route)){
+    if(isNew&&catalog[n.config?.route]?.retired)throw Error('直连已停用');
+    if(['speech','stitch'].includes(n.config?.route)){
       const media=n.config.route==='stitch'?await stitchImages(ffmpeg,mediaDir,refs.map(r=>r.node.file),n.config):
-        n.config.route==='music'?await renderMusic(mediaDir,n.config,n.text):await renderSpeech(ffmpeg,mediaDir,n.text);
+        await renderSpeech(ffmpeg,mediaDir,n.text);
       try{patch(n.id,{...media,status:'ready',progress:100,error:''});}
       catch(error){await rm(path.join(mediaDir,media.file),{force:true});throw error;}
       return;
@@ -328,7 +328,7 @@ async function processJob(n,isNew=false,refs=null,styleSource=null) {
     let result;
     if(catalog[route]?.provider==='eva'){
       result=isNew?await eva.submit(n,refs,mediaDir,ffmpeg,()=>get(n.id),styleSource):await eva.query(n);
-    }else if(n.config?.route==='happywan')result=isNew?await happywan.submit(n,refs,mediaDir,ffmpeg):await happywan.query(n);
+    }else if(n.config?.route==='happywan')result=await happywan.query(n);
     else if(!isNew)result=await grs.query(n.remote);
     else if(n.config?.route==='banana-upscale')result=await submitUpscale(ffmpeg,mediaDir,n,refs,grs.submit);
     else result=await grs.submit(n,refs??(n.parent?get(n.parent):null),mediaDir);
@@ -400,6 +400,7 @@ function snapshotSelection(boardId,nodes){
     if(draft&&n.kind==='note')n.text=String(draft.text??'').slice(0,20000);
     if(draft&&n.kind==='generator'){
       const cfg=config(draft.config);
+      if(catalog[cfg.route].retired)fail('直连已停用，请先切换接口');
       resolvedInputs(boardId,cfg,draft.inputs,false,n.id);
       Object.assign(n,{config:cfg,inputs:draft.inputs,title:string(draft.title)||'生成节点',
         text:generatorText(cfg,draft.text,catalog[n.config.route].kind)});
@@ -513,13 +514,7 @@ const files={...finishFiles,
 const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port]);
 let keyReady=grs.configured();
 let evaReady=eva.configured();
-let aliyunReady=happywan.configured();
 const keyMode=process.env.GRSAI_API_KEY?'environment':process.platform==='darwin'?'keychain':'manual';
-const minimaxKeyMode=process.env.MINIMAX_API_KEY?.trim()?'environment':process.platform==='darwin'?'keychain':'manual';
-// Existence is enough to display configuration status. Never read the password into the status response.
-let minimaxReady=minimaxKeyMode==='environment'||(minimaxKeyMode==='keychain'&&
-  spawnSync('/usr/bin/security',['find-generic-password','-s','com.zhongzi-vibe-arthistory.minimax.cn','-a','api'],
-    {stdio:'ignore',timeout:4000}).status===0);
 const localSpeech=Boolean(ffmpeg)&&process.platform==='darwin';
 const instance=randomUUID();
 const hasUnfinishedSubmission=db.prepare("SELECT 1 FROM nodes WHERE json_extract(body,'$.status')='submitting' LIMIT 1");
@@ -613,7 +608,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(!write && p==='/api/state') {
     const {writes,external}=revision.get();
-    const tag='"'+instance+'-'+Number(keyReady)+'-'+Number(minimaxReady)+'-'+Number(aliyunReady)+'-'+Number(evaReady)+'-'+writes+'-'+external+'-'+encodeURIComponent(q.get('board')||'')+'"';
+    const tag='"'+instance+'-'+Number(keyReady)+'-'+Number(evaReady)+'-'+writes+'-'+external+'-'+encodeURIComponent(q.get('board')||'')+'"';
     res.setHeader('ETag',tag);
     if(req.headers['if-none-match']===tag){res.writeHead(304,{'Cache-Control':'no-store'});return res.end();}
     const rawBoards=db.prepare('SELECT * FROM boards ORDER BY rowid').all();
@@ -621,7 +616,7 @@ const server=http.createServer(async(req,res)=>{
     const boards=await archive.decorateBoards(rawBoards,defaultRoot);
     const id=q.get('board')||boards[0]?.id;
     const nodes=id?list(board(id)):[];
-    return json(res,{app:'重子工作台',release:buildInfo,nodeFinish:archive.layout.finish(),boards,board:id,nodes,grs:keyReady,keyMode,eva:evaReady,evaKeyMode:eva.keyMode,minimax:minimaxReady,minimaxKeyMode,aliyun:aliyunReady,aliyunKeyMode:happywan.keyMode,localSpeech,workspaceFolders:process.platform==='darwin',projectFolders,defaultRoot,mjStyle:id?(mjDefaults.get(id)||null):null,visualPromptRule:id?(visualRule.get(id)?.suffix||''):'',models:grs.models,catalog,imageUpscale,trim:Boolean(ffmpeg),roughcut:id?cuts.draft(id):null});
+    return json(res,{app:'重子工作台',release:buildInfo,nodeFinish:archive.layout.finish(),boards,board:id,nodes,grs:keyReady,keyMode,eva:evaReady,evaKeyMode:eva.keyMode,localSpeech,workspaceFolders:process.platform==='darwin',projectFolders,defaultRoot,mjStyle:id?(mjDefaults.get(id)||null):null,visualPromptRule:id?(visualRule.get(id)?.suffix||''):'',models:grs.models,catalog:visibleCatalog(nodes),imageUpscale,trim:Boolean(ffmpeg),roughcut:id?cuts.draft(id):null});
   }
   const disconnectRoute=p.match(/^\/api\/boards\/([-\w]+)\/disconnect$/);
   if(disconnectRoute&&req.method==='POST')return json(res,disconnect(board(disconnectRoute[1]),await read(req)));
@@ -681,7 +676,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='POST' && p==='/api/settings/eva-check')return json(res,await eva.check());
   if(req.method==='POST' && p==='/api/settings/copy-key'){
     const {provider}=await read(req,1024);
-    const keys={eva:eva.apiKey,grs:grs.apiKey,minimax:minimaxKey,aliyun:happywan.apiKey};
+    const keys={eva:eva.apiKey,grs:grs.apiKey};
     if(!Object.hasOwn(keys,provider))fail('未知 API 平台');
     if(process.platform!=='darwin')fail('复制密钥需要本机 macOS 剪贴板');
     const key=await Promise.resolve().then(keys[provider]).catch(()=>null);
@@ -694,15 +689,13 @@ const server=http.createServer(async(req,res)=>{
     });
     return json(res,{copied:true});
   }
-  if(req.method==='POST' && ['/api/settings/eva-key','/api/settings/grs-key','/api/settings/minimax-key','/api/settings/aliyun-key'].includes(p)){
-    const minimax=p==='/api/settings/minimax-key';
-    const aliyun=p==='/api/settings/aliyun-key';
+  if(req.method==='POST' && ['/api/settings/eva-key','/api/settings/grs-key'].includes(p)){
     const isEva=p==='/api/settings/eva-key';
-    const mode=isEva?eva.keyMode:aliyun?happywan.keyMode:minimax?minimaxKeyMode:keyMode;
-    if(mode!=='keychain')fail('请在本机运行环境中设置 '+(isEva?'EVA_API_KEY':aliyun?'DASHSCOPE_API_HOST 和 DASHSCOPE_API_KEY':minimax?'MINIMAX_API_KEY':'GRSAI_API_KEY'));
-    const {key,host}=await read(req,16*1024);
-    const providerArgs=aliyun?['aliyun','--host',happywan.workspaceHost(host)]:[isEva?'eva':minimax?'minimax':'grs'];
-    const pattern=isEva||minimax?/^[a-zA-Z0-9._~+/=-]{10,8192}$/:/^[a-zA-Z0-9_.-]{10,256}$/;
+    const mode=isEva?eva.keyMode:keyMode;
+    if(mode!=='keychain')fail('请在本机运行环境中设置 '+(isEva?'EVA_API_KEY':'GRSAI_API_KEY'));
+    const {key}=await read(req,16*1024);
+    const providerArgs=[isEva?'eva':'grs'];
+    const pattern=isEva?/^[a-zA-Z0-9._~+/=-]{10,8192}$/:/^[a-zA-Z0-9_.-]{10,256}$/;
     if(typeof key!=='string'||key!==key.trim()||!pattern.test(key))fail('密钥格式无效');
     await new Promise((resolve,reject)=>{
       const child=execFile('python3',[path.join(root,'configure-key.py'),'--stdin','--provider',...providerArgs],{timeout:25000},error=>{
@@ -710,9 +703,7 @@ const server=http.createServer(async(req,res)=>{
       });
       child.stdin.on('error',()=>{});child.stdin.end(key);
     });
-    if(aliyun){happywan.invalidateCredential();aliyunReady=true;}
-    else if(isEva)evaReady=true;
-    else if(minimax)minimaxReady=true;else keyReady=true;
+    if(isEva)evaReady=true;else keyReady=true;
     return json(res,{configured:true});
   }
   if(req.method==='POST' && p==='/api/projects/folder'){
@@ -1037,7 +1028,6 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='POST' && p==='/api/generators'){
     const d=await read(req),b=board(d.board),options={...d.config};
     if((options.route==='wan-auto'||(!options.route&&!options.model))&&!keyReady&&evaReady)options.resolution??='720p';
-    if(options.route==='midjourney'&&!options.model&&mjDefaults.get(b)?.sref&&!options.variant)options.model='midjourney-v9';
     const cfg=config(options,{newNode:true});
     const inputs=d.inputs??[];
     resolvedInputs(b,cfg,inputs);
@@ -1053,8 +1043,7 @@ const server=http.createServer(async(req,res)=>{
       else if(n.config.route==='speech'){if(!localSpeech)fail('本机配音需要 macOS 和 FFmpeg');}
       else if(catalog[n.config.route].provider==='compare'){if(!keyReady&&!evaReady)fail('请先配置 GRS AI 或 EVA 密钥');}
       else if(catalog[n.config.route].provider==='eva'){if(!evaReady)fail('请先在设置中配置 EVA API Key');}
-      else if(n.config.route==='music'){if(!minimaxReady)fail('请先在工作台公告中配置 MiniMax API Key');}
-      else if(n.config.route==='happywan'){if(!aliyunReady)fail('请先在设置中配置阿里云百炼 API Host 和 API Key');}
+      else if(catalog[n.config.route].retired)fail('直连已停用，请在参数中切换接口');
       else if(!keyReady)fail('请先配置 GRS AI 密钥');
       if(typeof d.runKey!=='string'||!/^[-\w]{8,100}$/.test(d.runKey))fail('需要本次执行的唯一标识');
       function checkRun(nodes){
@@ -1101,8 +1090,7 @@ const server=http.createServer(async(req,res)=>{
       if(['kling','muse',...evaVideo].includes(recipe.route)&&!videoPromptBody(prompt)&&!defaultFramePrompt(recipe,refs.map(r=>r.role)))
         fail(definition.lines?.[recipe.model]?.standaloneLast?'请写下镜头内容，或连接首帧或尾帧图片':'请写下镜头内容，或连接首帧图片');
       if(definition.provider==='eva')eva.preflight(effective,submitted);
-      else if(n.config.route==='music')musicRequest(n.config,prompt);
-      else if(n.config.route!=='stitch'&&!(catalog[n.config.route].kind==='video'?videoPromptBody(prompt):prompt)&&!(n.config.route==='happywan'&&refs.some(r=>r.role!=='prompt')))fail('请输入提示词，或接入一张有内容的便签');
+      else if(n.config.route!=='stitch'&&!(catalog[n.config.route].kind==='video'?videoPromptBody(prompt):prompt))fail('请输入提示词，或接入一张有内容的便签');
       if(n.config.route==='speech'&&prompt.length>12000)fail('一次配音最多 12000 字，请拆成多个节点');
       const upscale=n.config.route==='banana-upscale';
       if(upscale&&!imageUpscale)fail('图像高清放大需要 macOS 图像处理组件或 FFmpeg');
@@ -1113,6 +1101,7 @@ const server=http.createServer(async(req,res)=>{
     if(d.version!==undefined&&d.version!==n.version)fail('节点已更新，请重新打开',409);
     if(!graph[2]&&req.method==='PATCH'){
       const cfg=config(d.config??n.config),inputs=d.inputs??n.inputs;
+      if(catalog[cfg.route].retired&&cfg.route!==n.config.route)fail('直连已停用，请选择 EVA 或 GRS AI');
       resolvedInputs(n.board,cfg,inputs,false,n.id);
       return json(res,editNode(n,{title:string(d.title??n.title)||'生成节点',text:generatorText(cfg,d.text??n.text,catalog[n.config.route].kind),config:cfg,inputs}));
     }

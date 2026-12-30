@@ -4,11 +4,9 @@
   "message": "BaryonTV｜重子工作台是一款面向视觉设计与影视创作的本地工作台。它将项目与素材管理、节点式生成和剪辑整合在一张无限画布上，支持按需接入生成 API，并与本机 AI 智能体协作。",
   "contact": "微信扫码添加疯兔，获取使用帮助。",
   "showSupportQR": true,
-  "setupPrompt": "请帮我在这台 Mac 上安装并启动附件中的「重子工作台」。先阅读《安装与使用说明》，使用发布包内置的运行环境。选择 Mac 版时，把「重子工作台.app」放入应用程序目录并打开；选择本机网页版时，完整保留解压目录并运行「启动重子工作台.command」。如果当前助手支持本机 stdio MCP，请按包内说明用内置 Python 接入 zhongzi-tv，并核对画布列表。最后打开启动公告，由我按需配置自己的 GRS AI、MiniMax、阿里云百炼或 EVA账户。",
+  "setupPrompt": "请帮我在这台 Mac 上安装并启动附件中的「重子工作台」。先阅读《安装与使用说明》，使用发布包内置的运行环境。选择 Mac 版时，把「重子工作台.app」放入应用程序目录并打开；选择本机网页版时，完整保留解压目录并运行「启动重子工作台.command」。如果当前助手支持本机 stdio MCP，请按包内说明用内置 Python 接入 zhongzi-tv，并核对画布列表。最后打开启动公告，由我按需配置自己的 GRS AI 或 EVA 账户。",
   "dashboardURLs": {
     "grs": "https://grsai.com/zh/dashboard",
-    "minimax": "https://platform.minimax.cn/console/home",
-    "aliyun": "https://bailian.console.aliyun.com/cn-beijing/settings/workspace",
     "eva": "https://www.eveapis.com/dashboard/overview"
   },
   "recommendation": "Nano Banana 3 可选 GRS AI 或 EVA。HappyWan、Wan 3.0 和 MiniMax H3 支持自动比价。EVA 还提供 Midjourney、Muse 2、可灵 4.5、MiniMax Music 3 和 Suno。",

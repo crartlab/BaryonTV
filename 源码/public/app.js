@@ -1,6 +1,6 @@
 import {stitchLabel} from './stitch-layout.js';
 import {mediaBounds} from './output-layout.js';
-import {mjName,mjLines,V9} from './mj-lines.js';
+import {mjName,mjLines} from './mj-lines.js';
 import {boardPresence} from './board-presence.js';
 import {mjTaskCaption} from './eva-editor.js';
 import {installWorkspaceControls} from './workspace-controls.js';
@@ -969,7 +969,7 @@ function edit(n){
   trace?.http&&'提交 HTTP '+trace.http,trace?.code&&'错误码 '+trace.code,trace?.requestId&&'请求 '+trace.requestId
  ]:mj?[
   mjName(n.config),
-  n.config.mjAction!=='imagine'?'原任务操作':mjLines[n.config.model]?.endpoint??(n.config.mjTransport==='web'?'/v1/images/generations':'/midjourney/tasks'),
+  n.config.mjAction!=='imagine'?'原任务操作':mjLines[n.config.model]?.endpoint??(['web','images'].includes(n.config.mjTransport)?'/v1/images/generations':'/midjourney/tasks'),
   n.evaSpeed||n.config.speed,n.config.ratio,n.config.resolution,
   (n.inputSnapshot||[]).filter(edge=>edge.role==='image').length+' 张输入图',
   trace?.http&&'提交 HTTP '+trace.http,trace?.code&&'错误码 '+trace.code,trace?.requestId&&'请求 '+trace.requestId,
@@ -1164,7 +1164,7 @@ window.addEventListener('pointerup',e=>{
  if(card){finishWire(item(card.dataset.id),target.closest('[data-lane]')?.dataset.lane);return;}
  const source=item(wire.source);cancelWire();
  if(source&&target?.closest('#stage')&&!target.closest('.card,.dock,#nodeComposer,#createMenu,button,canvas')){
-  const candidates=['wan-auto','h3-auto','eva-happywan','grs-happywan','muse','kling','happywan','banana','eva-banana','banana-upscale','stitch','speech','eva-music','music','midjourney','suno','suno-extend','suno-separate'].filter(route=>state.catalog[route]);
+  const candidates=['wan-auto','h3-auto','eva-happywan','grs-happywan','muse','kling','banana','eva-banana','banana-upscale','stitch','speech','eva-music','midjourney','suno','suno-extend','suno-separate'].filter(route=>state.catalog[route]);
   const routes=candidates.filter(route=>inputRoles(source,state.catalog[route],state.catalog).length);
   if(source.file&&['video','image','audio'].includes(source.kind))routes.push('desk');
   canvasActions.fromWire(e,source.id,routes);
@@ -1174,7 +1174,6 @@ window.addEventListener('pointercancel',cancelWire);
 async function generate(ref='',route='wan-auto',anchor=null,openPrompt=false){
  if(!state.board)return boards();
  if($('#gen').disabled)return;
- if(route==='music'&&!state.catalog.music)return toast('本机服务版本较旧，请在保存工作后重新启动 Mac 并打开新版工作台');
  if(!state.catalog[route])return toast('请重新启动新版工作台以使用该节点');
  const b=state.board,src=item(ref), inputs=[];
  if(ref&&!src)return toast('来源节点已移除');
@@ -1197,7 +1196,6 @@ async function generate(ref='',route='wan-auto',anchor=null,openPrompt=false){
  try{
    const title=anchor||openPrompt?({wan:'视频生成',banana:'图像生成',speech:'音频生成',music:'音乐生成'})[route]:undefined;
    const config={route,...state.catalog[route].defaults};
-   if(route==='midjourney'&&state.mjStyle?.sref)config.model=V9;
    if(route==='wan-auto'&&state.eva&&!state.grs)config.resolution='720p';
    if(batch&&[3,4,6].includes(images.length))config.layout='grid'+images.length;
    const node=await mutate(()=>request('/api/generators','POST',{board:b,inputs,...pos,config,title}));
@@ -1214,7 +1212,7 @@ function quickGenerate(route,emptyBoard=false){
  if(!ready||$('#gen').disabled)return;
  closeDrawer();
  if(emptyBoard&&route==='banana'&&!state.grs&&state.eva)route='eva-banana';
- if(route==='eva-happywan'&&!state.eva)route=state.grs?'grs-happywan':state.aliyun?'happywan':route;
+ if(route==='eva-happywan'&&!state.eva)route=state.grs?'grs-happywan':route;
  return generate(selected,route,null,true);
 }
 function focusPrompt(node){
