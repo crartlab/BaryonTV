@@ -34,6 +34,11 @@ description: 在本机重子工作台创建画布、导入影视素材、运行�
 
 新建同类节点优先低价，用户指定的供应商和现有节点保持不变。HappyWan 用 `route=eva-happywan`、`model=auto`，4–45 秒，按是否带视频参考与时长自动比较 NV、标准与按条。Wan 3.0 用 `wan-auto`，MiniMax H3 用 `h3-auto`，可比较已配置的 GRS AI 和 EVA。在输出记录核实实际使用的接口。MiniMax 文字生成音乐用 `eva-music`，自填歌词用 `suno`。GPT-6.2 Sol 纯文字用 `eva-responses`。使用前核对所选平台，提交失败不能换线重复下单。
 
+### EVA MAGI 2.5 视频
+
+- 用 `create_generator` 和 `config={"route":"eva-magi"}` 创建未运行节点。固定 `magi-2.5-request`、1080p 按条计费，默认 16:9、5 秒、有声。可选 4–30 整秒，画幅 auto / 16:9 / 9:16 / 1:1 / 4:3 / 3:4 / 21:9，静音用 `audio=false`。
+- 文生视频，单首帧或首尾帧，多模态参考三者择一。按类型顺序写 @图片1、@视频1、@音频1。音频 MP3/WAV 须搭配图片或视频，视频和音频各累计最多 30 秒。EVA 的说明和接口表上限不一致，优先控制在 5 段视频、总计 20 项以内。提示词含附加规则最多 20000 字。获生成授权后才运行。
+
 ### EVA Muse 2 视频
 
 - 用 `create_generator` 和 `config={"route":"muse"}` 创建未运行节点。默认 [muse-video-v2-720p](https://www.eveapis.com/pricing/muse-video-v2-720p)，16:9、5 秒，参考价 ¥0.30。4–30 整秒无首尾帧可选 `muse-video-2.0-L`。另可选 `muse-video-v2-1080p`，分辨率须匹配型号。两条 V2 仅支持 5–10 整秒、15、20、30、40、50、60 秒。无 45 秒档，勿擅自加长。

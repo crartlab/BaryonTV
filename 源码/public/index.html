@@ -14,21 +14,17 @@
     <path fill="#071327" d="M1541.53,194.89h50.61l4.3,80.92,68.74-80.92h66.59l-114.49,127.54h-72.5l-3.26-127.54Z"/>
   </symbol>
 </svg>
-<header><button type="button" class="brand" id="showWelcome" aria-label="查看工作台公告" title="查看工作台公告"><img class="brandAvatar" src="/avatar.png?v=75d23d2f" width="34" height="34" alt=""><svg class="brandWordmark" viewBox="0 0 1746 262" aria-hidden="true" focusable="false"><use href="#baryonWordmark" width="1746" height="262"/></svg></button><i class="divider"></i><div class="projectNav"><button id="boards" aria-label="我的画布" aria-expanded="false" aria-controls="projectMenu" class="boardSwitch"><span data-icon="folder"></span><span id="boardName">本地画布</span><span data-icon="down"></span></button><button id="newProject" class="projectTool" aria-label="新建项目" title="新建项目" aria-controls="projectMenu" aria-expanded="false"><span data-icon="plus"></span><span>新建项目</span></button><button id="exportBoard" class="projectTool" aria-label="导出画布" title="导出当前画布包 (.ztv)"><span data-icon="exportBoard"></span><span>导出画布</span></button><button id="importBoard" class="projectTool" aria-label="导入画布" title="导入画布包 (.ztv / .zip)"><span data-icon="importBoard"></span><span>导入画布</span></button></div><div class="spacer"></div><button id="workspaceSettings" class="projectTool" aria-label="设置" title="设置" aria-controls="projectMenu" aria-expanded="false"><span data-icon="settings"></span></button><span id="status" role="status">正在连接</span><div class="toolbarUtilities" role="group" aria-label="平台与素材"><div class="dashboardNav"><button type="button" class="secondary" id="dashboardToggle" aria-controls="dashboardMenu" aria-expanded="false" aria-label="仪表盘" title="仪表盘"><span data-icon="dashboard" aria-hidden="true"></span><span class="utilityLabel">仪表盘</span><span data-icon="down" aria-hidden="true"></span></button><nav id="dashboardMenu" aria-label="平台仪表盘" hidden><a data-dashboard="grs" class="secondary dashboardLink" href="https://grsai.com/zh/dashboard" target="_blank" rel="noopener noreferrer" aria-label="GRS AI 仪表盘 · 图像与视频" title="GRS AI 仪表盘 · 图像与视频">GRS AI<span class="dashboardLabel"> · 图像与视频</span></a><a data-dashboard="eva" class="secondary dashboardLink" target="_blank" rel="noopener noreferrer" href="https://www.eveapis.com/dashboard/overview">EVA<span class="dashboardLabel"> · 可灵 / Midjourney / Suno</span></a></nav></div><button id="upload" class="secondary" aria-label="导入素材" title="导入素材"><span data-icon="upload"></span><span>导入素材</span></button></div>
-<div class="generationNav">
-  <button type="button" id="gen" class="primary" aria-label="生成节点" aria-expanded="false" aria-controls="genMenu" aria-haspopup="menu"><span data-icon="spark"></span><span>生成节点</span></button>
-  <div id="genMenu" role="menu" aria-label="快捷生成节点" hidden></div>
-</div></header>
+<header><button type="button" class="brand" id="showWelcome" aria-label="查看工作台公告" title="查看工作台公告"><img class="brandAvatar" src="/avatar.png?v=75d23d2f" width="34" height="34" alt=""><svg class="brandWordmark" viewBox="0 0 1746 262" aria-hidden="true" focusable="false"><use href="#baryonWordmark" width="1746" height="262"/></svg></button><i class="divider"></i><div class="projectNav"><button id="boards" aria-label="我的画布" aria-expanded="false" aria-controls="projectMenu" class="boardSwitch"><span data-icon="folder"></span><span id="boardName">本地画布</span><span data-icon="down"></span></button><button id="newProject" class="projectTool" aria-label="新建项目" title="新建项目" aria-controls="projectMenu" aria-expanded="false"><span data-icon="plus"></span><span>新建项目</span></button><button id="exportBoard" class="projectTool" aria-label="导出画布" title="导出当前画布包 (.ztv)"><span data-icon="exportBoard"></span><span>导出画布</span></button><button id="importBoard" class="projectTool" aria-label="导入画布" title="导入画布包 (.ztv / .zip)"><span data-icon="importBoard"></span><span>导入画布</span></button></div><div class="spacer"></div><span id="status" role="status">正在连接</span><div class="toolbarUtilities" role="group" aria-label="平台与素材"><div class="dashboardNav"><button type="button" class="secondary" id="dashboardToggle" aria-controls="dashboardMenu" aria-expanded="false" aria-label="仪表盘" title="仪表盘"><span data-icon="dashboard" aria-hidden="true"></span><span class="utilityLabel">仪表盘</span><span data-icon="down" aria-hidden="true"></span></button><nav id="dashboardMenu" aria-label="平台仪表盘" hidden><a data-dashboard="grs" class="secondary dashboardLink" href="https://grsai.com/zh/dashboard" target="_blank" rel="noopener noreferrer" aria-label="GRS AI 仪表盘 · 图像与视频" title="GRS AI 仪表盘 · 图像与视频">GRS AI<span class="dashboardLabel"> · 图像与视频</span></a><a data-dashboard="eva" class="secondary dashboardLink" target="_blank" rel="noopener noreferrer" href="https://www.eveapis.com/dashboard/overview">EVA<span class="dashboardLabel"> · 可灵 / Midjourney / Suno</span></a></nav></div><button id="upload" class="secondary" aria-label="导入素材" title="导入素材"><span data-icon="upload"></span><span>导入素材</span></button></div>
+<button id="vibeToggle" class="primary" type="button" aria-expanded="false" aria-label="Agent" aria-controls="vibePanel" title="Agent" hidden><span data-icon="spark"></span><span>Agent</span></button>
+<button id="workspaceSettings" class="projectTool" aria-label="设置" title="设置" aria-controls="projectMenu" aria-expanded="false"><span data-icon="settings"></span></button></header>
 <section id="projectMenu" class="projectMenu" aria-label="项目" hidden></section>
 <aside class="rail" aria-label="工作台导航"><button id="addNode" class="nav" aria-label="添加节点 (N)" title="添加节点 (N)" aria-controls="createMenu" aria-haspopup="menu" aria-expanded="false"><span data-icon="plus"></span>添加节点</button><button id="navCanvas" aria-label="画布" class="nav active" title="画布"><span data-icon="canvas"></span>画布</button><button id="navLib" aria-label="素材" class="nav" title="当前画布素材库"><span data-icon="library"></span>素材</button><button id="navCut" aria-label="剪辑台" class="nav" title="打开画布剪辑台"><span data-icon="scissors"></span>剪辑台</button><button id="navNote" aria-label="便签" class="nav" title="添加便签"><span data-icon="note"></span>便签</button><div class="spacer"></div><button id="bridge" aria-label="接入" class="nav" title="Agent 接入"><span data-icon="link"></span>接入</button></aside>
 <main id="stage" aria-label="无限画布" tabindex="0"><div id="canvasGrid" aria-hidden="true"></div><div id="world"><svg class="rel" width="1" height="1" aria-hidden="true"></svg></div><section id="nodeComposer" aria-label="节点编辑器" hidden></section><div class="boardheading"><h1 id="boardTitle"></h1><p id="summary"></p></div>
 <section id="empty" aria-label="空白画布" hidden>
   <p class="startHint"><span class="startGesture"><span data-icon="doubleClick"></span>双击</span><span>画布任意位置，<span class="startPhrase">开启你的创作之旅</span></span></p>
   <div class="startActions" role="group" aria-label="快速添加生成节点">
-    <button type="button" data-quick="banana" data-model="Nano Banana 3" title="Nano Banana 3 · GRS AI · 4K · auto"><span data-icon="image"></span>图像生成</button>
+    <button type="button" data-quick="banana" data-model="Nano Banana 3" title="Nano Banana 3 · 4K · auto"><span data-icon="image"></span>图像生成</button>
     <button type="button" data-quick="eva-happywan" data-model="HappyWan" title="HappyWan · 优先 EVA 自动比价"><span data-icon="video"></span>视频生成</button>
-    <button type="button" data-quick="muse" data-model="EVA" title="Muse 2 · 默认 V2 720p · EVA"><span data-icon="video"></span>Muse 2</button>
-    <button type="button" data-quick="kling" data-model="EVA" title="Kling 4.5 Preview / 线路 L / 特价线路 A · EVA"><span data-icon="video"></span>可灵 4.5</button>
     <button type="button" data-quick="suno" data-model="Suno" title="Suno v6 · EVA"><span data-icon="audio"></span>音乐生成</button>
   </div>
 </section>
@@ -63,6 +59,7 @@
     <button type="button" role="menuitem" data-create="grs-happywan"><span data-icon="video"></span>HappyWan<small>GRS AI</small></button>
     <button type="button" role="menuitem" data-create="muse" title="默认 Muse V2 720p"><span data-icon="video"></span>Muse 2<small>EVA</small></button>
     <button type="button" role="menuitem" data-create="kling"><span data-icon="video"></span>可灵 Kling 4.5<small>EVA · A</small></button>
+    <button type="button" role="menuitem" data-create="eva-magi" title="MAGI 2.5 · 1080P · EVA 按次"><span data-icon="video"></span>MAGI 2.5<small>EVA · ¥2.50/条</small></button>
     <button type="button" role="menuitem" data-create="wan-auto"><span data-icon="video"></span>Wan 3.0<small>自动比价</small></button>
     <button type="button" role="menuitem" data-create="h3-auto"><span data-icon="video"></span>MiniMax H3<small>自动比价</small></button>
   </div>
@@ -84,10 +81,16 @@
   <div class="welcomeHead"><div class="studio"><img src="/avatar.png?v=75d23d2f" alt=""><svg class="brandWordmark" viewBox="0 0 1746 262" role="img" aria-labelledby="welcomeBrandName" aria-describedby="welcomeStudio" focusable="false"><title id="welcomeBrandName">BaryonTV</title><desc id="welcomeStudio" data-copy="studio">重子视觉工作室</desc><use href="#baryonWordmark" width="1746" height="262"/></svg></div>
     <h2 id="welcomeTitle">欢迎使用重子工作台</h2><p>作者 · <span data-copy="author">疯兔</span></p></div>
   <div class="welcomeBody">
-    <p data-copy="message">BaryonTV｜重子工作台是一款面向视觉设计与影视创作的本地工作台。它将项目与素材管理、节点式生成和剪辑整合在一张无限画布上，支持按需接入生成 API，并与本机 AI 智能体协作。</p>
-    <p data-copy="recommendation">Nano Banana 3 可选 GRS AI 或 EVA。HappyWan、Wan 3.0 和 MiniMax H3 支持自动比价。EVA 还提供 Midjourney、Muse 2、可灵 4.5、MiniMax Music 3 和 Suno。</p>
-    <p class="welcomeLicense" data-copy="license">源码公开，非商业使用免费，禁止商用。版权所有 © 郑州火种文化创意有限公司。使用条款见随包《使用许可》。</p>
-    <p>请按需登录 <a data-dashboard="grs" href="https://grsai.com/zh/dashboard" target="_blank" rel="noopener noreferrer">GRS AI 控制台 ↗</a> 或 <a data-dashboard="eva" href="https://www.eveapis.com/dashboard/overview" target="_blank" rel="noopener noreferrer">EVA 控制台 ↗</a> 创建个人 API Key。调用费用由各平台计入你的账户。</p>
+    <section class="welcomeAbout" aria-labelledby="aboutTitle">
+      <h3 id="aboutTitle" data-copy="aboutTitle">关于 BaryonTV｜重子工作台</h3>
+      <p data-copy="message">重子工作台是重子视觉工作室基于自身创作实践，为影像创作者开发的一款本地 AI 创作工具。以无限画布为核心，将创意构思、分镜设计、素材管理、AI 生成与多轨剪辑融入同一个创作空间。创作者可以自由连接不同模型与素材，保留每一次创意迭代，在反复推敲单个镜头的同时，始终掌握整部作品的叙事与节奏。</p>
+      <p data-copy="mission">我们希望通过更加开放、自由的创作方式，让技术更好地服务于创意与表达。</p>
+      <p><strong data-copy="nonprofit">重子工作台以非营利为目的开发与维护，源代码公开，非商业使用完全免费。</strong></p>
+      <p data-copy="apiPolicy">第三方 API 由用户自主配置，相关费用由服务商直接收取。我们会根据模型表现、服务稳定性及使用成本，不定期调整接入平台，不做商业推广，不从中获取收益。</p>
+      <p><strong data-copy="slogan">无限创意，自在创作。</strong></p>
+    </section>
+    <p class="welcomeLicense" data-copy="license">禁止商用。版权所有 © 郑州火种文化创意有限公司。使用条款见随包《使用许可》。</p>
+    <p>请按需登录 <a data-dashboard="grs" href="https://grsai.com/zh/dashboard" target="_blank" rel="noopener noreferrer">GRS AI 控制台 ↗</a> 或 <a data-dashboard="eva" href="https://www.eveapis.com/dashboard/overview" target="_blank" rel="noopener noreferrer">EVA 控制台 ↗</a> 创建个人 API Key。</p>
     <div id="providerKeys"><details data-provider="grs"><summary>配置我的 GRS AI Key</summary><p class="keyHint"></p>
       <form autocomplete="off"><label>GRS AI Key<input type="password" name="apiKey" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="256" required></label>
       <button type="submit" class="action">保存到本机钥匙串</button><span class="keyFeedback" role="status"></span></form>
@@ -99,6 +102,13 @@
       <button type="submit" class="action">保存到本机钥匙串</button><span class="keyFeedback" role="status"></span></form>
       <button type="button" class="action checkEva" hidden>检查模型权限</button>
       <p class="envInstructions" hidden>可通过环境变量 <code>EVA_API_KEY</code> 配置，修改后请重启本机服务。</p>
+    </details>
+    <details data-provider="claude"><summary>配置 EVA · Claude 提示词优化与 Agent</summary><p class="keyHint"></p>
+      <p>Agent 和提示词优化优先使用专属 Key，未配置时沿用通用 EVA Key。若发送时提示分组不支持模型，请在 <a href="https://www.eveapis.com/keys" target="_blank" rel="noopener noreferrer">EVA 控制台 ↗</a> 核对当前 Key 的可用线路。查询列表不会发起付费对话。</p>
+      <form autocomplete="off"><label>Claude 专属 EVA Key<input type="password" name="apiKey" autocomplete="new-password" autocapitalize="none" spellcheck="false" maxlength="8192" required></label>
+      <button type="submit" class="action">保存到本机钥匙串</button><span class="keyFeedback" role="status"></span></form>
+      <button type="button" class="action checkClaude" hidden>查询 Claude 模型列表</button>
+      <p class="envInstructions" hidden>可通过环境变量 <code>EVA_CLAUDE_API_KEY</code> 配置，修改后请重启本机服务。</p>
     </details>
     </div>
     <section class="welcomeUsage" aria-labelledby="usageTitle">

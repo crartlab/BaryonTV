@@ -1,3 +1,4 @@
+import {magiLimits} from './video-rates.js';
 import {videoPrompt, videoPromptBody} from './video-prompt.js';
 
 // IDs correspond to the pinned SKILL.md documents in cinema-skills/sources.json.
@@ -111,7 +112,7 @@ export const klingPairPrompt = '从首帧的构图与姿态起镜，保持主体
 export const klingLineA = 'kling-4.5-preview-A';
 export const klingLastPrompt = '从尾帧前的自然动作起镜，保持主体、环境与光线连续，平稳收束到尾帧的构图和姿态。';
 export function defaultFramePrompt(cfg, roles) {
-  if (!['kling','muse','eva-happywan','eva-h3','eva-wan'].includes(cfg.route)) return '';
+  if (!['kling','muse','eva-magi','eva-happywan','eva-h3','eva-wan'].includes(cfg.route)) return '';
   const last = roles.includes('lastFrame');
   if (roles.includes('firstFrame')) return last ? klingPairPrompt : klingFramePrompt;
   return cfg.route === 'kling' && cfg.model === klingLineA && last ? klingLastPrompt : '';
@@ -125,10 +126,11 @@ export function composeVideoPrompt(prompt, cfg = {}, roles = [], boardRule = '')
   const selected = mode === 'auto' ? matchedSkills(authored, cfg, roles)
     : [...new Set(Array.isArray(mode) ? mode : [mode])].filter(id => byId.has(id));
   const notes = [];
+  const limit = cfg.route === 'eva-magi' ? magiLimits.promptLimit : 12000;
   let result = videoPrompt(authored);
   for (const id of authoredBody ? selected : []) {
     const cue = cameraCue(id, authored, cfg, roles);
-    if (result.includes(cue) || result.length + cue.length + 2 > 12000) continue;
+    if (result.includes(cue) || result.length + cue.length + 2 > limit) continue;
     result += '\n\n' + cue;
     notes.push({id, name:byId.get(id).name, text:cue});
   }

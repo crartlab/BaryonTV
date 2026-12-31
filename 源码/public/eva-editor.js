@@ -1,5 +1,5 @@
 import {V9,mjLines,mjEstimate,mjName} from './mj-lines.js';
-import {klingFramePrompt,klingPairPrompt,defaultFramePrompt} from './cinema-skills.js';
+import {klingFramePrompt,klingPairPrompt,defaultFramePrompt,composeVideoPrompt} from './cinema-skills.js';
 import {compared,evaVideo,videoQuote,videoIssue} from './video-rates.js';
 import {museIssue} from './muse.js';
 import {videoPromptBody} from './video-prompt.js';
@@ -35,7 +35,7 @@ export const evaEditor={
   if(route==='eva-banana')return select('thinkingLevel','思考强度',{minimal:'低',medium:'中',high:'高'})+
     select('background','背景',{auto:'自动',opaque:'不透明',transparent:'透明 PNG'})+
     '<p class="bananaInfo" aria-live="polite"></p>';
-  if(compared.includes(route)||evaVideo.includes(route))return (route==='eva-happywan'?select('audio','同步声音',{true:'生成声音',false:'静音'},String(v.audio??true)):'')+'<p class="videoPrice" aria-live="polite"></p>';
+  if(compared.includes(route)||evaVideo.includes(route))return ((route==='eva-happywan'||route==='eva-magi')?select('audio','同步声音',{true:'生成声音',false:'静音'},String(v.audio??true)):'')+'<p class="videoPrice" aria-live="polite"></p>';
   if(route==='muse')return '<p class="museInfo" aria-live="polite"></p>';
   if(route==='kling')return select('audio','同步声音',{true:'生成声音',false:'静音'},String(v.audio??true))+
     '<p class="klingInfo" aria-live="polite"></p>';
@@ -59,7 +59,7 @@ export const evaEditor={
   return '';
  },
  normalize(cfg,route){
-  if(cfg.route==='eva-happywan')cfg.audio=cfg.audio==='true';
+  if(cfg.route==='eva-happywan'||cfg.route==='eva-magi')cfg.audio=cfg.audio==='true';
   if(cfg.route==='kling'){
    if(!route.lines[cfg.model].audioControl)delete cfg.audio;
    else cfg.audio=cfg.audio==='true';
@@ -108,8 +108,19 @@ export const evaEditor={
    if(!help&&!written&&!(first&&quote?.route.startsWith('eva-')))help='请输入镜头提示词';
    const detail=measure?'按输出与参考视频总秒数比较 GRS AI 按秒价和 EVA AC 按条价。':
     quote?quote.label+' · '+quote.unit+'。':'';
-   const info=cfg.route==='eva-happywan'?(cfg.model==='auto'?'自动比较 NV、标准按秒和按条。NV 不接受参考视频。':'本次使用指定线路。'):
+   const info=cfg.route==='eva-magi'?'固定 1080p，4–30 秒，参考视频不加价。首帧可配尾帧，与多模态参考互斥。参考视频与音频（MP3/WAV）各累计最多 30 秒。':
+    cfg.route==='eva-happywan'?(cfg.model==='auto'?'自动比较 NV、标准按秒和按条。NV 不接受参考视频。':'本次使用指定线路。'):
     direct?'固定使用 EVA。':lookup.route==='wan-auto'?'720p 可比较 GRS AI 与 EVA AC。其他分辨率使用 GRS AI。':'按时长、画幅和素材比较 GRS AI 与 EVA。';
+   if(cfg.route==='eva-magi'){
+    const media=edges.filter(e=>e.role!=='prompt');
+    // The listing and the API table disagree. Preserve the route's advertised limits and flag the smaller documented range.
+    if(!help&&(media.length>20||media.filter(e=>e.role==='video').length>5)){
+     hint.hidden=false;hint.textContent='EVA 接口表标注最多 5 段视频、共 20 项素材，超过后可能被拒绝。';
+    }
+    const prompt=[...notes,text.value].filter(Boolean).join('\n\n');
+    if(!help&&Array.from(composeVideoPrompt(prompt,cfg,edges.map(e=>e.role),state.visualPromptRule).text).length>route.promptLimit)
+      help='MAGI 2.5 提示词、便签与画布规则合计最多 20000 字';
+   }
    form.querySelector('.videoPrice').textContent=detail+info+'按公开标价估算，以实际账单为准。';
    form.querySelector('.editorModel').textContent=route.label;
    summary.textContent=[price,cfg.resolution,cfg.duration+' 秒'].join(' · ');

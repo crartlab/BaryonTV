@@ -1,3 +1,4 @@
+import {attachOptimizer} from './prompt-optimizer.js';
 import {stitchOptions,gridShape,stitchIssue,stitchBands} from './stitch-layout.js';
 import {allCinemaSkillIds,cinemaSkills,composeVideoPrompt} from './cinema-skills.js';
 import {evaEditor} from './eva-editor.js';
@@ -70,6 +71,15 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  const equal=(a,b)=>a&&b&&typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)
   ?Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k])):JSON.stringify(a)===JSON.stringify(b);
  const kindFor=()=>state.catalog[form.elements.route.value];
+ function optimizationContext(cfg=values().config){
+  const route=kindFor();
+  if(!state.claudeModels?.length||route.retired||route.noPrompt||route.defaultPrompt||text.hidden||text.readOnly||
+     cfg.route==='suno-extend'||cfg.route==='speech'||(cfg.route==='midjourney'&&!form.elements.model.value))return null;
+  const target=cfg.route==='midjourney'?'midjourney':route.kind==='note'?'text':route.kind==='audio'?'music':route.kind;
+  const limit=target==='video'?(route.promptLimit??12000):target==='midjourney'?(route.lines?.[cfg.model]?.limit??5000):text.maxLength;
+  return {key:cfg.route+'|'+cfg.model+'|'+limit,label:q('.editorModel').textContent,target,limit,linked:edges.some(e=>e.role==='prompt')};
+ }
+ const optimize=attachOptimizer({form,text,state,request,toast,context:optimizationContext});
  function renderInputs(){
   const c=kindFor(), boardNodes=state.nodes;
   const route=form.elements.route.value==='muse'?{...c,frames:c.lines[form.elements.model.value].frames}:c;
@@ -359,7 +369,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   if(route.singleImage)q('.editorSummary').textContent=cfg.ratio+' · '+cfg.resolution+' · '+(edges.some(e=>e.role!=='image')?'请断开不兼容的连线':edges.length===1?'已接原图':'请接入一张原图');
   const rule=state.visualPromptRule;
   const hint=q('.boardPromptRule');
-  text.maxLength=route.kind==='video'?12000+videoPromptPrefix.length+1:12000;
+  text.maxLength=route.kind==='video'?(route.promptLimit??12000)+videoPromptPrefix.length+1:12000;
   const missingLead=route.kind==='video'&&text.value.split('\n',1)[0]!==videoPromptPrefix;
   const redundantSubtitle=route.kind==='video'&&rule==='画面中不要出现文字字幕。';
   hint.hidden=route.singleImage||(!missingLead&&(!rule || !['image','video'].includes(route.kind) || text.value.includes(rule) || redundantSubtitle));
@@ -390,6 +400,8 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
    else if(!configured)q('.editorSummary').textContent='请在设置中配置 GRS AI Key';
   }
   q('.runRecipe').disabled=!configured||busy||conflict||Boolean(route.singleImage&&(!imageUpscale||edges.length!==1||edges[0].role!=='image'));
+  optimize.hidden=q('.editorPrompt').hidden||!optimizationContext(cfg);
+  optimize.disabled=busy||conflict;
   q('.saveRecipe').disabled=busy||conflict||(cfg.route==='midjourney'&&!form.elements.model.value);
   renderDirection();
  }
@@ -400,6 +412,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   tabScroll[previous]=scroller.scrollTop;
   q('.editorPrompt').hidden=open;
   q('.editorSettings').hidden=!open;
+  optimize.hidden=open||!optimizationContext();
   q('.settingsMode').setAttribute('aria-expanded',String(open));
   q('.promptMode').setAttribute('aria-pressed',String(!open));
   if(open)renderInputs();
@@ -482,7 +495,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  return {form,sync,showSettings,draft:values,dirty:()=>Object.entries(values()).some(([key,v])=>!equal(v,base[key]))};
 }
 
-export function noteEditor(node,{request,mutate,toast,close}){
+export function noteEditor(node,{state,request,mutate,toast,close}){
  const form=document.createElement('form');
  form.className='nodeEditor';
  form.innerHTML='<div class="editorTop"><strong>编辑文本</strong><button type="button" class="dismiss" aria-label="收起文本编辑器">×</button></div><div class="editorScroll"><textarea aria-label="正文" maxlength="20000" rows="5"></textarea></div><div class="editorError" role="alert"></div><div class="editorFooter"><small class="editorSummary"></small><button type="button" class="saveRecipe reloadNote" hidden>载入新版</button><button type="submit" class="runRecipe">保存文本</button></div>';
@@ -491,13 +504,16 @@ export function noteEditor(node,{request,mutate,toast,close}){
  text.value=node.text||'';
  summary.textContent=node.title;
  const reload=form.querySelector('.reloadNote');
- function accept(n){base=n;latest=n;text.value=n.text||'';reload.hidden=true;error.textContent='';}
+ const optimize=attachOptimizer({form,text,state,request,toast,context:()=>reload.hidden?
+  {key:node.id,target:'text',label:'文本节点',limit:text.maxLength}:null});
+ optimize.hidden=!state.claudeModels?.length;
+ function accept(n){base=n;latest=n;text.value=n.text||'';reload.hidden=true;optimize.disabled=false;error.textContent='';}
  function sync(n){
   latest=n;summary.textContent=n.title;
   if(n.version===base.version)return;
   if(text.value===(base.text||'')||text.value===(n.text||''))accept(n);
   else if(base.text===n.text)base=n;
-  else{error.textContent='正文已在其他窗口修改，请先核对新版。';reload.hidden=false;}
+  else{error.textContent='正文已在其他窗口修改，请先核对新版。';reload.hidden=false;optimize.disabled=true;}
  }
  reload.onclick=()=>accept(latest);
  form.querySelector('.dismiss').onclick=close;

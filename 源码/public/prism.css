@@ -38,7 +38,7 @@ header{border-color:#20242b}
 .nodeTools,.rail .nav::after{background:#101621;border-color:#35435b}
 #toast{background:#111824;border-color:#344765;color:#e0ebff}
 #empty{z-index:2}
-#gen,.runRecipe{position:relative;isolation:isolate;overflow:hidden}
+.runRecipe{position:relative;isolation:isolate;overflow:hidden}
 .working .placeholder{position:relative;display:block;overflow:hidden;background:#080f1d}
 .workingWave{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
 .workingCaption{position:absolute;left:12px;bottom:12px;display:inline-flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:3px 9px;background:rgba(4,10,20,.9);border:1px solid #5267856b;border-radius:7px;color:#e5effe;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums}
@@ -62,7 +62,7 @@ header{border-color:#20242b}
  }
  #stage:is(.cameraMoving,.grabbing,.overview) .justReady::after,html.pageHidden .justReady::after{visibility:hidden}
 }
-#welcome{color:#eef4ff;background:#000;padding:0;border:1px solid #343e4f;border-radius:22px;width:min(530px,calc(100vw - 24px));max-height:calc(100dvh - 26px);overflow:auto;box-shadow:0 26px 100px #000c}
+#welcome{color:#eef4ff;background:#000;padding:0;border:1px solid #343e4f;border-radius:22px;max-height:calc(100dvh - 26px);overflow:auto;box-shadow:0 26px 100px #000c}
 #welcome::backdrop{background:#020409ae;backdrop-filter:none}
 .welcomeHead{overflow:hidden;padding:26px 28px 23px;border-bottom:1px solid #202a3d;background:#04070c var(--halo-art) center/100% 100% no-repeat}
 .welcomeHead .studio{display:flex;align-items:center;gap:8px;font-size:13px;color:#bac9df}

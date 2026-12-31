@@ -135,7 +135,7 @@ export function installLight(stage) {
   document.addEventListener('visibilitychange', syncMotion);
 
   document.addEventListener('click', event => {
-    const button = event.target.closest?.('#gen, .runRecipe');
+    const button = event.target.closest?.('.runRecipe');
     if (!button || button.disabled || reduced.matches || document.hidden) return;
     const box = button.getBoundingClientRect();
     const x = event.detail ? event.clientX - box.left : box.width / 2;

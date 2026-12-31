@@ -222,6 +222,28 @@ test('添加节点入口分为四类，快捷工具与素材各自保留单层�
  const panels=html.split('<div id="create');
  const root=panels.shift();
  assert.deepEqual(routes(root),['note','stitch','desk','upload','openAudio','paste']);
- assert.deepEqual(panels.map(routes),[['banana','eva-banana','midjourney','banana-upscale'],['eva-happywan','grs-happywan','muse','kling','wan-auto','h3-auto'],['speech','suno-separate'],['suno','suno-extend','eva-music']]);
+ assert.deepEqual(panels.map(routes),[['banana','eva-banana','midjourney','banana-upscale'],['eva-happywan','grs-happywan','muse','kling','eva-magi','wan-auto','h3-auto'],['speech','suno-separate'],['suno','suno-extend','eva-music']]);
  for(const panel of panels)assert.ok(root.includes('aria-controls="create'+panel.split('"')[0]+'"'));
+});
+
+test('空画布只有三个生成入口，顶栏最右是设置，不再依赖生成菜单',()=>{
+ const html=readFileSync(new URL('../源码/public/index.html',import.meta.url),'utf8');
+ const header=html.match(/<header>([\s\S]*?)<\/header>/)[1];
+ assert.doesNotMatch(header,/id="gen(Menu)?"/);
+ assert.match(header,/<button id="workspaceSettings"[^>]*><span data-icon="settings"><\/span><\/button>\s*$/);
+ const empty=html.match(/<section id="empty"[\s\S]*?<\/section>/)[0];
+ assert.deepEqual(Array.from(empty.matchAll(/data-quick="([^"]+)"/g),m=>m[1]),['banana','eva-happywan','suno']);
+});
+
+test('欢迎页简介与离线正文一致，保留非营利声明、口号和许可',()=>{
+ const html=readFileSync(new URL('../源码/public/index.html',import.meta.url),'utf8');
+ const info=JSON.parse(readFileSync(new URL('../源码/public/announcement.json',import.meta.url),'utf8'));
+ for(const key of ['aboutTitle','message','mission','nonprofit','apiPolicy','slogan','license']){
+  assert.ok(info[key]&&html.includes('data-copy="'+key+'">'+info[key]));
+ }
+ assert.match(info.nonprofit,/非商业使用完全免费/);
+ assert.match(info.apiPolicy,/不做商业推广，不从中获取收益/);
+ assert.equal(info.slogan,'无限创意，自在创作。');
+ assert.match(info.license,/禁止商用.*郑州火种文化创意有限公司/);
+ assert.doesNotMatch(html,/data-copy="recommendation"/);
 });

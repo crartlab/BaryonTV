@@ -130,7 +130,7 @@ func verifyWorkspace(_ app: DesktopWorkspace) {
                     const q=s=>document.querySelector(s),wait=()=>new Promise(resolve=>setTimeout(resolve,80));
                     q('.enterStudio').click();
                     for(const route of ['banana','eva-banana']){
-                        if(!q('#genMenu [data-quick='+route+']')||!q('#createImage [data-create='+route+']'))return '图像入口';
+                        if(!q('#createImage [data-create='+route+']'))return '图像入口';
                     }
                     q('#addNode').click();
                     q('[aria-controls=createImage]').click();
@@ -162,7 +162,7 @@ func verifyWorkspace(_ app: DesktopWorkspace) {
                 let result = try await run("""
                     const q=s=>document.querySelector(s),wait=()=>new Promise(resolve=>setTimeout(resolve,80));
                     q('.enterStudio').click();
-                    if(!q('#genMenu [data-quick=muse]'))return '快捷菜单';
+                    if(!q('#createVideo [data-create=muse]'))return '视频菜单';
                     q('#addNode').click();
                     q('[aria-controls=createVideo]').click();
                     q('[data-create=muse]').click();
@@ -201,7 +201,7 @@ func verifyWorkspace(_ app: DesktopWorkspace) {
                     const q = s => document.querySelector(s);
                     const wait = () => new Promise(resolve => setTimeout(resolve, 80));
                     q('.enterStudio').click();
-                    if (!q('#genMenu [data-quick=kling]') || !q('#genMenu [data-quick=eva-happywan]')) return false;
+                    if (!q('#createVideo [data-create=kling]') || !q('#empty [data-quick=eva-happywan]')) return false;
                     q('#addNode').click();
                     q('[aria-controls=createVideo]').click();
                     q('[data-create=kling]').click();
@@ -489,8 +489,8 @@ func verifyWorkspace(_ app: DesktopWorkspace) {
             }
             let ui = try await run("""
                 document.querySelector('.enterStudio').click();
-                return ['#navCanvas','#navLib','#navCut','#navNote','#bridge','#map','#zoomRange','#gen','#upload','#boards',
-                    'header [data-dashboard=grs]','header [data-dashboard=minimax]'].every(s=>document.querySelector(s));
+                return ['#navCanvas','#navLib','#navCut','#navNote','#bridge','#map','#zoomRange','header > #workspaceSettings:last-child','#upload','#boards',
+                    'header [data-dashboard=grs]','header [data-dashboard=eva]'].every(s=>document.querySelector(s));
                 """)
             for _ in 0..<20 where app.surface?.nodeCount == 0 { try await Task.sleep(nanoseconds: 100_000_000) }
             print("诊断",ui ?? "",app.surface?.nodeCount ?? -1,try await run("return [location.href,document.documentElement.className,document.querySelectorAll('.card').length].join(' / ')") ?? "")

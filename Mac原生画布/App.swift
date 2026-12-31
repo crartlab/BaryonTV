@@ -80,7 +80,7 @@ final class Studio: NSObject, NSApplicationDelegate, NSSearchFieldDelegate, NSWi
     }
     func loadProviderInfo(){
         func apply(_ data:Data?){guard let data,let info=try? JSONSerialization.jsonObject(with:data) as? JSON else{return}
-            announcement=[info["message"] as? String,info["recommendation"] as? String].compactMap{$0}.joined(separator:"\n\n")
+            announcement=["aboutTitle","message","mission","nonprofit","apiPolicy","slogan","license"].compactMap{info[$0] as? String}.joined(separator:"\n\n")
             if let links=info["dashboardURLs"] as? [String:String]{
                 for (k,s) in links{if let u=URL(string:s),u.scheme=="https",u.host != nil{urls[k]=u}}
             }

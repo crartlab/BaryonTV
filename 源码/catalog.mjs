@@ -2,7 +2,7 @@ import {stitchOptions,stitchIssue} from './public/stitch-layout.js';
 import {mjLines,V9,LOCAL_MJ} from './public/mj-lines.js';
 import {allCinemaSkillIds,validCinemaSkill} from './public/cinema-skills.js';
 import {museCatalog,museIssue,primary,hd,stable,flexible} from './public/muse.js';
-import {happyLines} from './public/video-rates.js';
+import {happyLines,magiModel,magiLimits} from './public/video-rates.js';
 import * as eva from './eva.mjs';
 import {musicConfig} from './minimax-music.mjs';
 // The same catalog drives the editor and the server's preflight checks.
@@ -24,6 +24,9 @@ export const catalog={
   res:['720p','480p','1080p'],seconds:[4,45],image:50,audio:10,video:10,defaults:{model:'auto',duration:5,resolution:'720p',ratio:'16:9',audio:true}},
  wan:{label:'Wan 3.0 · 视频',kind:'video',models:['wan-3.0'],ratios,res:['480p','720p','1080p'],seconds:[2,30],image:10,audio:5,video:5,frames:true},
  'grs-happywan':{label:'HappyWan · GRS AI 视频',kind:'video',models:['happywan'],ratios:['adaptive',...ratios],res:['720p','480p','1080p'],seconds:[2,45],image:50,audio:10,video:10,frames:true},
+ 'eva-magi':{...rated,...magiLimits,label:'MAGI 2.5 · EVA',title:'MAGI 2.5 视频生成',provider:'eva',
+  models:[magiModel],lines:{[magiModel]:{label:'MAGI 2.5 · 按次'}},ratios:[...ratios,'auto'],res:['1080p'],seconds:[4,30],
+  defaults:{model:magiModel,ratio:'16:9',resolution:'1080p',duration:5,audio:true}},
  muse:museCatalog,
  kling:{label:'可灵 Kling 4.5 · EVA 视频',title:'可灵 Kling 4.5 视频生成',kind:'video',provider:'eva',models:Object.keys(eva.klingLines),lines:eva.klingLines,modelRatios:{[eva.klingLineL]:eva.lineLRatios},
   ratios,res:['480p','1080p'],seconds:[4,45],frames:true,framesOnly:true,
@@ -149,8 +152,8 @@ export function validateInputs(cfg,refs,submit=false){
   counts[role]=(counts[role]||0)+1;
   if(counts[role]>(frame?1:c[role]))throw Error('当前接口的 '+role+' 输入已达上限');
   if(role==='video'&&!upstream&&!node.file.endsWith('.mp4')){
-   if(cfg.route!=='happywan')throw Error('参考视频须为 MP4');
-   if(!node.file.endsWith('.mov'))throw Error('HappyWan 参考视频须为 MP4 或 MOV');
+   if(!['happywan','eva-magi'].includes(cfg.route))throw Error('参考视频须为 MP4');
+   if(!node.file.endsWith('.mov'))throw Error(c.label+' 参考视频须为 MP4 或 MOV');
   }
  }
  if((counts.firstFrame||counts.lastFrame)&&(counts.image||counts.audio))throw Error('首尾帧与参考图、参考音频不能混用');

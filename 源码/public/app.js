@@ -1,3 +1,4 @@
+import {installVibe} from './vibe.js';
 import {stitchLabel} from './stitch-layout.js';
 import {mediaBounds} from './output-layout.js';
 import {mjName,mjLines} from './mj-lines.js';
@@ -98,6 +99,7 @@ async function update(force=false){
   $('#boardTitle').textContent=state.boards.find(b=>b.id===state.board)?.title||'我的画布';
   $('#boardName').textContent=$('#boardTitle').textContent;
   projectMenu.refreshMarker();
+  vibe.sync();
   if(boardsChanged)projectMenu.syncBoards();
   if(changed||force)render();
   status('已同步');
@@ -171,10 +173,10 @@ function nodeHTML(n,visual){
   const stitch=cfg.route==='stitch';
   const klingLine=cfg.route==='kling'&&state.catalog.kling?.lines?.[cfg.model];
   const adaptiveFrames=klingLine?.adaptiveFrames&&n.inputs.some(e=>e.role==='firstFrame'||e.role==='lastFrame');
-  const excerpt=klingLine?.pair&&(n.inputs.some(e=>e.role==='firstFrame')!==n.inputs.some(e=>e.role==='lastFrame'))?'接入两张不同图片，分别作首帧和尾帧':stitch?(n.inputs.length<2?'接入两张或更多图片':stitchLabel(cfg)):(cfg.route==='kling'||(cfg.route==='muse'&&state.catalog.muse.lines[cfg.model]?.frames))&&!videoPromptBody(n.text)?
+  const excerpt=klingLine?.pair&&(n.inputs.some(e=>e.role==='firstFrame')!==n.inputs.some(e=>e.role==='lastFrame'))?'接入两张不同图片，分别作首帧和尾帧':stitch?(n.inputs.length<2?'接入两张或更多图片':stitchLabel(cfg)):(cfg.route==='kling'||cfg.route==='eva-magi'||(cfg.route==='muse'&&state.catalog.muse.lines[cfg.model]?.frames))&&!videoPromptBody(n.text)?
    (n.inputs.some(e=>e.role==='prompt')?'使用已连接的提示词便签':n.inputs.some(e=>e.role==='lastFrame')?(klingLine?.standaloneLast&&!n.inputs.some(e=>e.role==='firstFrame')?'自然收束到尾帧':'由首帧自然过渡到尾帧'):n.inputs.some(e=>e.role==='firstFrame')?'按首帧自然运动':klingLine?.standaloneLast?'填写提示词，或接入首帧或尾帧图片':'填写提示词，或接入首帧图片'):
    cfg.route==='suno-separate'?'连接歌曲，分别输出人声与伴奏':action?'沿用所接图片的原任务参数':state.catalog[cfg.route]?.kind==='video'?videoPromptBody(n.text):n.text;
-  const model=cfg.model==='auto'||cfg.route==='eva-happywan'?state.catalog[cfg.route].label:cfg.route==='eva-banana'?state.catalog[cfg.route].label:cfg.route==='muse'?(state.catalog.muse.lines[cfg.model]?.label??cfg.model)+' · EVA':cfg.route==='kling'?'Kling '+(klingLine?.label??'4.5 Preview')+' · EVA':cfg.route==='midjourney'?(mjName(cfg)+(action?' · 续作':'')):cfg.route.startsWith('suno')?'Suno v6':cfg.route==='banana-upscale'?state.catalog[cfg.route].label:cfg.model==='wan-3.0'?'Wan 3.0':cfg.model;
+  const model=cfg.model==='auto'||['eva-happywan','eva-magi','eva-banana'].includes(cfg.route)?state.catalog[cfg.route].label:cfg.route==='muse'?(state.catalog.muse.lines[cfg.model]?.label??cfg.model)+' · EVA':cfg.route==='kling'?'Kling '+(klingLine?.label??'4.5 Preview')+' · EVA':cfg.route==='midjourney'?(mjName(cfg)+(action?' · 续作':'')):cfg.route.startsWith('suno')?'Suno v6':cfg.route==='banana-upscale'?state.catalog[cfg.route].label:cfg.model==='wan-3.0'?'Wan 3.0':cfg.model;
   content='<div class="recipeBody"><div class="recipeOverview">'+frame+'<div class="recipeCopy"><div class="recipeModel">'+icon(stitch?'stitch':'spark')+'<strong>'+safe(model)+'</strong></div><p>'+safe(excerpt||'填写提示词，或连接文本节点')+'</p></div></div><div class="recipeStrip"><span class="recipeInputs">'+n.inputs.length+' 条输入</span><button type="button" data-mode="prompt">'+(stitch?'拼图':'提示词')+'</button><button type="button" data-mode="params">'+(stitch?'输入顺序':'参数')+'</button><small>'+safe(stitch?((cfg.ratio==='auto'?'直拼':cfg.ratio||'16:9')+' · PNG'):[cfg.route==='midjourney'&&!action&&cfg.speed,adaptiveFrames||cfg.ratio==='adaptive'?'自适应':cfg.ratio,cfg.resolution,cfg.duration===-1?'跟随原片':cfg.duration&&cfg.duration+' 秒'].filter(Boolean).join(' · '))+'</small></div></div>';
  }else if(n.kind==='note'&&!pending&&n.status!=='failed'){
   content='<p class="noteCopy">'+safe(n.text||'双击编辑文本')+'</p>'+
@@ -901,7 +903,7 @@ $('#navCanvas').onclick=closeDrawer;$('#navLib').onclick=()=>libOpen?closeDrawer
 async function switchBoard(id){
  await Promise.all([...cards.values()].filter(c=>c.desk).map(c=>c.desk.flush()));
  flushCameraSave();
- canvasActions.close();cancelWire();closeDrawer();if(drag)endDrag({type:'boardchange'});choose('');presence.select('');status('正在连接');state.board=id;ready=false;localStorage.setItem('ztv-board',id);history.replaceState(null,'','?board='+encodeURIComponent(id));
+ canvasActions.close();cancelWire();closeDrawer();if(drag)endDrag({type:'boardchange'});choose('');presence.select('');status('正在连接');state.board=id;vibe.switchBoard();ready=false;localStorage.setItem('ztv-board',id);history.replaceState(null,'','?board='+encodeURIComponent(id));
  await update(true);restore();
 }
 // Preferences don't change any nodes. Keep media, editors and the camera mounted.
@@ -917,6 +919,13 @@ async function saveLayout(url,body){
   throw e;
  }
 }
+const vibe=installVibe({state,request,toast,selectedText:()=>{
+ const editor=editors.get(composerId);
+ const field=editor?.form.elements.text||editor?.form.querySelector('textarea');
+ if(!field||!editor.form.isConnected||field.readOnly||field.hidden)return '';
+ const cfg=editor.draft().config;
+ return cfg&&state.catalog[cfg.route]?.kind==='video'?videoPromptBody(field.value):field.value.trim();
+}});
 const projectMenu=installProjectMenu({state,request,saveLayout,switchBoard,toast,restartWorkspace,refreshKeys:()=>welcome.refreshKeys()});
 function boards(){projectMenu.open(state.boards.length?'boards':'create');}
 function note(){
@@ -1164,16 +1173,17 @@ window.addEventListener('pointerup',e=>{
  if(card){finishWire(item(card.dataset.id),target.closest('[data-lane]')?.dataset.lane);return;}
  const source=item(wire.source);cancelWire();
  if(source&&target?.closest('#stage')&&!target.closest('.card,.dock,#nodeComposer,#createMenu,button,canvas')){
-  const candidates=['wan-auto','h3-auto','eva-happywan','grs-happywan','muse','kling','banana','eva-banana','banana-upscale','stitch','speech','eva-music','midjourney','suno','suno-extend','suno-separate'].filter(route=>state.catalog[route]);
+  const candidates=['wan-auto','h3-auto','eva-happywan','grs-happywan','muse','kling','eva-magi','banana','eva-banana','banana-upscale','stitch','speech','eva-music','midjourney','suno','suno-extend','suno-separate'].filter(route=>state.catalog[route]);
   const routes=candidates.filter(route=>inputRoles(source,state.catalog[route],state.catalog).length);
   if(source.file&&['video','image','audio'].includes(source.kind))routes.push('desk');
   canvasActions.fromWire(e,source.id,routes);
  }
 });
 window.addEventListener('pointercancel',cancelWire);
+let creatingNode=false;
 async function generate(ref='',route='wan-auto',anchor=null,openPrompt=false){
  if(!state.board)return boards();
- if($('#gen').disabled)return;
+ if(creatingNode)return;
  if(!state.catalog[route])return toast('请重新启动新版工作台以使用该节点');
  const b=state.board,src=item(ref), inputs=[];
  if(ref&&!src)return toast('来源节点已移除');
@@ -1192,7 +1202,7 @@ async function generate(ref='',route='wan-auto',anchor=null,openPrompt=false){
  const images=batch?inputs.map(e=>item(e.source)):[];
  const pos=anchor??(batch?{x:Math.max(...images.map(n=>n.x+geometry(n).w))+90,y:Math.min(...images.map(n=>n.y))}:src?{x:src.x+405,y:src.y}:at());
  if(!anchor)while(state.nodes.some(n=>Math.abs(n.x-pos.x)<355&&Math.abs(n.y-pos.y)<275))pos.y+=295;
- $('#gen').disabled=true;
+ creatingNode=true;
  try{
    const title=anchor||openPrompt?({wan:'视频生成',banana:'图像生成',speech:'音频生成',music:'音乐生成'})[route]:undefined;
    const config={route,...state.catalog[route].defaults};
@@ -1206,12 +1216,12 @@ async function generate(ref='',route='wan-auto',anchor=null,openPrompt=false){
     else focusNode(node);
     toast('已添加'+(state.catalog[route].label+'节点'));
    }
- }catch(err){toast(err.message);}finally{$('#gen').disabled=false;}
+ }catch(err){toast(err.message);}finally{creatingNode=false;}
 }
 function quickGenerate(route,emptyBoard=false){
- if(!ready||$('#gen').disabled)return;
+ if(!ready||creatingNode)return;
  closeDrawer();
- if(emptyBoard&&route==='banana'&&!state.grs&&state.eva)route='eva-banana';
+ if(emptyBoard&&route==='banana'&&state.eva)route='eva-banana';
  if(route==='eva-happywan'&&!state.eva)route=state.grs?'grs-happywan':route;
  return generate(selected,route,null,true);
 }

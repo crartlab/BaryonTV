@@ -5,7 +5,7 @@ import {workspaceFolder,getDefaultRoot,projectFolders,python,revealPath} from '.
 import {projectArchive} from './project-archive.mjs';
 import {videoPrompt,videoPromptBody} from './public/video-prompt.js';
 import {noteLimits} from './public/note-size.js';
-import {execFile,spawn} from 'node:child_process';
+import {execFile,spawn,spawnSync} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
 import {closeSync,createReadStream,createWriteStream,openSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -25,6 +25,7 @@ import {editDesks} from './edit-desk.mjs';
 import {roughCuts} from './roughcut.mjs';
 import {finishes,resolveFinish} from './public/node-finish.js';
 import * as eva from './eva.mjs';
+import {vibeStore} from './vibe.mjs';
 import * as grs from './grs.mjs';
 import * as happywan from './happywan.mjs';
 import {catalog,config,validateInputs,visibleCatalog,readNode} from './catalog.mjs';
@@ -37,8 +38,14 @@ const dataDir=process.env.ZTV_DATA || path.join(os.homedir(),'Library/Applicatio
 const predecessor=Number(process.env.ZTV_RESTART_FROM);
 delete process.env.ZTV_RESTART_FROM;
 if(Number.isInteger(predecessor)&&predecessor>1){
-  while(true){
+  for(let attempt=0;;attempt++){
     try{process.kill(predecessor,0);}catch(error){if(error.code==='ESRCH')break;throw error;}
+    // A macOS launcher may defer waitpid after the old service has released its socket.
+    // Signal 0 still sees this PID. Match canvas.py and treat a zombie as exited.
+    if(process.platform==='darwin'&&attempt%10===5){
+      const status=spawnSync('/bin/ps',['-p',String(predecessor),'-o','stat='],{encoding:'utf8',timeout:1500});
+      if(status.stdout?.trim().startsWith('Z'))break;
+    }
     await delay(100);
   }
 }
@@ -223,7 +230,12 @@ function resolvedInputs(b,cfg,inputs,run=false,target=null){
 function generatorText(cfg,text,previousKind){
   if(cfg.route==='stitch')return '';
   if(cfg.route==='banana-upscale')return catalog[cfg.route].defaultPrompt;
-  if(catalog[cfg.route].kind==='video')return videoPrompt(text,12000);
+  const recipe=catalog[cfg.route];
+  if(recipe.promptLimit){
+    if(Array.from(videoPromptBody(text)).length>recipe.promptLimit)fail(recipe.label+' 提示词超过 '+recipe.promptLimit+' 字');
+    return videoPrompt(text);
+  }
+  if(recipe.kind==='video')return videoPrompt(text,12000);
   return string(previousKind==='video'?videoPromptBody(text):text,12000);
 }
 
@@ -509,16 +521,19 @@ function changeSelection(boardId,action,data){
 
 const finishFiles=Object.fromEntries(finishes.filter(([, ,file])=>file).map(([, ,file])=>['/'+file,file]));
 const files={...finishFiles,
+  '/vibe.js':'vibe.js','/prompt-optimizer.js':'prompt-optimizer.js',
   '/image-viewer.js':'image-viewer.js','/image-viewer.css':'image-viewer.css',
   '/output-layout.js':'output-layout.js','/stitch-layout.js':'stitch-layout.js','/node-finish.js':'node-finish.js','/eva-editor.js':'eva-editor.js','/muse.js':'muse.js','/video-rates.js':'video-rates.js','/mj-lines.js':'mj-lines.js','/cinema-skills.js':'cinema-skills.js','/desk-audio.js':'desk-audio.js','/board-presence.js':'board-presence.js','/timeline-preview.js':'timeline-preview.js','/workspace.css':'workspace.css','/workspace-controls.js':'workspace-controls.js','/music-editor.js':'music-editor.js','/workspace-surface.js':'workspace-surface.js','/browser-surface.js':'browser-surface.js','/project-menu.js':'project-menu.js','/project-menu.css':'project-menu.css','/desk-layout.js':'desk-layout.js','/desk-timeline.js':'desk-timeline.js','/edit-desk.js':'edit-desk.js','/desk-player.js':'desk-player.js','/edit-desk.css':'edit-desk.css','/video-prompt.js':'video-prompt.js','/note-size.js':'note-size.js','/light.js':'light.js','/welcome.js':'welcome.js','/prism.css':'prism.css','/glass-wave.webp':'glass-wave.webp','/announcement.json':'announcement.json','/support-qr.png':'support-qr.png','/canvas-actions.js':'canvas-actions.js','/open-audio.js':'open-audio.js','/roughcut.js':'roughcut.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/generator.js':'generator.js','/icons.js':'icons.js','/avatar.png':'avatar.png'};
 const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port]);
 let keyReady=grs.configured();
 let evaReady=eva.configured();
+let claudeReady=eva.claudeConfigured();
+const vibe=vibeStore(db,messages=>eva.vibeChat(messages,claudeReady));
 const keyMode=process.env.GRSAI_API_KEY?'environment':process.platform==='darwin'?'keychain':'manual';
 const localSpeech=Boolean(ffmpeg)&&process.platform==='darwin';
 const instance=randomUUID();
 const hasUnfinishedSubmission=db.prepare("SELECT 1 FROM nodes WHERE json_extract(body,'$.status')='submitting' LIMIT 1");
-const busy=()=>Boolean(work.size||activeWrites||hasUnfinishedSubmission.get());
+const busy=()=>Boolean(work.size||activeWrites||vibe.busy()||hasUnfinishedSubmission.get());
 async function restartService(res){
   if(restarting||busy())fail('本机服务正在处理保存、生成或导出，请稍后再重启。',409);
   restarting=true;
@@ -608,7 +623,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(!write && p==='/api/state') {
     const {writes,external}=revision.get();
-    const tag='"'+instance+'-'+Number(keyReady)+'-'+Number(evaReady)+'-'+writes+'-'+external+'-'+encodeURIComponent(q.get('board')||'')+'"';
+    const tag='"'+instance+'-'+Number(keyReady)+'-'+Number(evaReady)+'-'+Number(claudeReady)+'-'+writes+'-'+external+'-'+encodeURIComponent(q.get('board')||'')+'"';
     res.setHeader('ETag',tag);
     if(req.headers['if-none-match']===tag){res.writeHead(304,{'Cache-Control':'no-store'});return res.end();}
     const rawBoards=db.prepare('SELECT * FROM boards ORDER BY rowid').all();
@@ -616,7 +631,8 @@ const server=http.createServer(async(req,res)=>{
     const boards=await archive.decorateBoards(rawBoards,defaultRoot);
     const id=q.get('board')||boards[0]?.id;
     const nodes=id?list(board(id)):[];
-    return json(res,{app:'重子工作台',release:buildInfo,nodeFinish:archive.layout.finish(),boards,board:id,nodes,grs:keyReady,keyMode,eva:evaReady,evaKeyMode:eva.keyMode,localSpeech,workspaceFolders:process.platform==='darwin',projectFolders,defaultRoot,mjStyle:id?(mjDefaults.get(id)||null):null,visualPromptRule:id?(visualRule.get(id)?.suffix||''):'',models:grs.models,catalog:visibleCatalog(nodes),imageUpscale,trim:Boolean(ffmpeg),roughcut:id?cuts.draft(id):null});
+    return json(res,{app:'重子工作台',release:buildInfo,nodeFinish:archive.layout.finish(),boards,board:id,nodes,grs:keyReady,keyMode,eva:evaReady,evaKeyMode:eva.keyMode,
+      claude:claudeReady,claudeKeyMode:eva.claudeKeyMode,claudeModels:eva.claudeModels,vibeModel:eva.vibeModel,localSpeech,workspaceFolders:process.platform==='darwin',projectFolders,defaultRoot,mjStyle:id?(mjDefaults.get(id)||null):null,visualPromptRule:id?(visualRule.get(id)?.suffix||''):'',models:grs.models,catalog:visibleCatalog(nodes),imageUpscale,trim:Boolean(ffmpeg),roughcut:id?cuts.draft(id):null});
   }
   const disconnectRoute=p.match(/^\/api\/boards\/([-\w]+)\/disconnect$/);
   if(disconnectRoute&&req.method==='POST')return json(res,disconnect(board(disconnectRoute[1]),await read(req)));
@@ -673,6 +689,17 @@ const server=http.createServer(async(req,res)=>{
     if(!cutRoute[2] && req.method==='PUT') return json(res,await cuts.saveDraft(id,data));
     if(cutRoute[2] && req.method==='POST') return json(res,await cuts.exportDraft(id,data.version));
   }
+  const vibePath=p.match(/^\/api\/boards\/([-\w]+)\/vibe$/);
+  if(vibePath&&req.method==='POST'){
+    const data=await read(req,150000),b=board(vibePath[1]);
+    if(data.action==='send')return json(res,await vibe.send(b,data));
+    if(!['open','new'].includes(data.action))fail('未知的对话操作');
+    return json(res,vibe.open(b,data));
+  }
+  if(req.method==='POST' && p==='/api/prompt/optimize'){
+    return json(res,await eva.optimizePrompt(await read(req,140000),claudeReady));
+  }
+  if(req.method==='POST' && p==='/api/settings/claude-check')return json(res,await eva.checkClaude(claudeReady));
   if(req.method==='POST' && p==='/api/settings/eva-check')return json(res,await eva.check());
   if(req.method==='POST' && p==='/api/settings/copy-key'){
     const {provider}=await read(req,1024);
@@ -689,21 +716,20 @@ const server=http.createServer(async(req,res)=>{
     });
     return json(res,{copied:true});
   }
-  if(req.method==='POST' && ['/api/settings/eva-key','/api/settings/grs-key'].includes(p)){
-    const isEva=p==='/api/settings/eva-key';
-    const mode=isEva?eva.keyMode:keyMode;
-    if(mode!=='keychain')fail('请在本机运行环境中设置 '+(isEva?'EVA_API_KEY':'GRSAI_API_KEY'));
+  if(req.method==='POST' && ['/api/settings/eva-key','/api/settings/claude-key','/api/settings/grs-key'].includes(p)){
+    const provider=p.split('/').pop().split('-')[0];
+    const [mode,env]={eva:[eva.keyMode,'EVA_API_KEY'],claude:[eva.claudeKeyMode,'EVA_CLAUDE_API_KEY'],grs:[keyMode,'GRSAI_API_KEY']}[provider];
+    if(mode!=='keychain')fail('请在本机运行环境中设置 '+env);
     const {key}=await read(req,16*1024);
-    const providerArgs=[isEva?'eva':'grs'];
-    const pattern=isEva?/^[a-zA-Z0-9._~+/=-]{10,8192}$/:/^[a-zA-Z0-9_.-]{10,256}$/;
+    const pattern=provider!=='grs'?/^[a-zA-Z0-9._~+/=-]{10,8192}$/:/^[a-zA-Z0-9_.-]{10,256}$/;
     if(typeof key!=='string'||key!==key.trim()||!pattern.test(key))fail('密钥格式无效');
     await new Promise((resolve,reject)=>{
-      const child=execFile('python3',[path.join(root,'configure-key.py'),'--stdin','--provider',...providerArgs],{timeout:25000},error=>{
+      const child=execFile('python3',[path.join(root,'configure-key.py'),'--stdin','--provider',provider],{timeout:25000},error=>{
         if(error)reject(Error('保存失败，请检查本机登录钥匙串是否已解锁'));else resolve();
       });
       child.stdin.on('error',()=>{});child.stdin.end(key);
     });
-    if(isEva)evaReady=true;else keyReady=true;
+    if(provider==='claude')claudeReady=true;else if(provider==='eva')evaReady=true;else keyReady=true;
     return json(res,{configured:true});
   }
   if(req.method==='POST' && p==='/api/projects/folder'){
@@ -1176,7 +1202,7 @@ const server=http.createServer(async(req,res)=>{
       if(d.version!==undefined&&d.version!==current.version)fail('节点已更新，请重新打开后编辑',409);
       for(const k of ['x','y'])if(k in d)attrs[k]=number(d[k]);
       if('title' in d){attrs.title=string(d.title);if(!attrs.title)fail('请输入名称');}
-      if('text' in d)attrs.text=current.kind==='generator'&&current.config.route==='banana-upscale'?catalog[current.config.route].defaultPrompt:current.kind==='generator'&&catalog[current.config.route]?.kind==='video'?videoPrompt(d.text,20000):string(d.text,20000);
+      if('text' in d)attrs.text=current.kind==='generator'&&(current.config.route==='banana-upscale'||catalog[current.config.route]?.promptLimit)?generatorText(current.config,d.text):current.kind==='generator'&&catalog[current.config.route]?.kind==='video'?videoPrompt(d.text,20000):string(d.text,20000);
       return json(res,editNode(current,attrs));
     }
     if(!nodePath[2] && req.method==='DELETE'){
@@ -1193,7 +1219,7 @@ server.listen(port,'127.0.0.1',()=>console.log('重子工作台  http://127.0.0.
 function stopService(){
   restarting=true;
   server.close(async()=>{
-    while(work.size||activeWrites)await delay(100);
+    while(work.size||activeWrites||vibe.busy())await delay(100);
     process.exit(0);
   });
 }

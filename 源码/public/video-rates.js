@@ -15,7 +15,10 @@ const h3Rates={'480p':26825,'720p':62640,'768p':62640,'960p':134125,'1080p':1519
 const grsH3={'480p':50000,'768p':70000,'1080p':150000};
 const grsWan={'480p':135000,'720p':270000,'1080p':540000};
 export const compared=['eva-happywan','wan-auto','h3-auto'];
-export const evaVideo=['eva-happywan','eva-wan','eva-h3'];
+export const evaVideo=['eva-happywan','eva-wan','eva-h3','eva-magi'];
+// MAGI 2.5 request line, EVA list price checked 2026-12-31. No reference surcharge.
+export const magiModel='magi-2.5-request';
+export const magiLimits={image:50,video:10,audio:10,promptLimit:20000};
 const price=units=>'¥'+(units/1e6).toFixed(6).replace(/(\.\d\d)0+$/,'$1').replace(/(\.\d{2,}?[1-9])0+$/,'$1');
 export function videoQuote(cfg,refs,keys,videoSeconds=0){
  const {route,model,duration,resolution:r,ratio}=cfg;
@@ -25,7 +28,9 @@ export function videoQuote(cfg,refs,keys,videoSeconds=0){
  function offer(route,model,label,amount,unit){
   if(Number.isFinite(amount))candidates.push({route,model,label,amount,unit,cost:price(amount)});
  }
- if(route==='eva-happywan'){
+ if(route==='eva-magi'){
+  offer(route,magiModel,'EVA 按条',2500000,'¥2.50/条');
+ }else if(route==='eva-happywan'){
   // Both video-capable lines charge the same input rate, so length cancels.
   for(const [id,rates] of Object.entries(happyRates)){
    if(model!=='auto'&&id!==model)continue;
@@ -49,6 +54,12 @@ export function videoQuote(cfg,refs,keys,videoSeconds=0){
 export function videoIssue(cfg,refs,submit){
  const roles=refs.map(e=>e.role),has=k=>roles.includes(k);
  const frames=has('firstFrame')||has('lastFrame');
+ if(cfg.route==='eva-magi'){
+  for(const [role,label] of Object.entries({image:'参考图',video:'参考视频',audio:'参考音频',firstFrame:'首帧',lastFrame:'尾帧'})){
+   const max=magiLimits[role]??1;
+   if(roles.filter(r=>r===role).length>max)return 'MAGI 2.5 的'+label+'最多接入 '+max+' 项';
+  }
+ }
  if(cfg.model==='happywan-nv'&&has('video'))return 'NV 不接受参考视频，请切换自动比价或标准线路';
  if(frames&&['image','audio','video'].some(has))return '首尾帧不能和多模态参考混用';
  if(cfg.route==='eva-h3'&&cfg.model==='h3-video'&&frames)return 'H3 首尾帧请选择帧控制线路';

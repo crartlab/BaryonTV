@@ -42,14 +42,14 @@ def save_password(key, service, account):
         raise SystemExit("无法保存到本机钥匙串")
 
 
-def read_eva():
+def read_eva(claude=False):
     # Only the service's anonymous pipe receives the Keychain value.
     import os
     import stat
     if not (stat.S_ISFIFO(os.fstat(1).st_mode) or stat.S_ISSOCK(os.fstat(1).st_mode)):
         raise SystemExit("需要本机服务的管道")
     security = ctypes.CDLL("/System/Library/Frameworks/Security.framework/Security")
-    service, account = b"studio.zhongzi.eva", b"api"
+    service, account = (b"studio.zhongzi.eva.claude" if claude else b"studio.zhongzi.eva"), b"api"
     size, data = ctypes.c_uint32(), ctypes.c_void_p()
     status = security.SecKeychainFindGenericPassword(
         None, len(service), service, len(account), account, ctypes.byref(size), ctypes.byref(data), None)
@@ -63,22 +63,24 @@ def read_eva():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider", choices=["grs", "minimax", "aliyun", "eva"], default="grs")
+    parser.add_argument("--provider", choices=["grs", "minimax", "aliyun", "eva", "claude"], default="grs")
     parser.add_argument("--host", help="百炼业务空间 API Host")
     parser.add_argument("--stdin", action="store_true")
     parser.add_argument("--read-eva", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.read_eva:
-        return read_eva()
-    label = {"eva":"EVA API", "minimax":"MiniMax", "grs":"GRS AI", "aliyun":"阿里云百炼"}[args.provider]
+        return read_eva(args.provider == "claude")
+    label = {"claude":"EVA Claude", "eva":"EVA API", "minimax":"MiniMax", "grs":"GRS AI", "aliyun":"阿里云百炼"}[args.provider]
     key = (sys.stdin.read() if args.stdin else getpass.getpass(label+" Key（隐藏输入）: ")).strip()
-    pattern = r"[A-Za-z0-9._~+/=-]{10,8192}" if args.provider in ("minimax","eva") else r"[A-Za-z0-9_.-]{10,256}"
+    pattern = r"[A-Za-z0-9._~+/=-]{10,8192}" if args.provider in ("minimax","eva","claude") else r"[A-Za-z0-9_.-]{10,256}"
     if not re.fullmatch(pattern, key):
         raise SystemExit("密钥格式无效")
     if args.provider == "aliyun":
         if not args.host or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.(cn-beijing|ap-southeast-1|ap-northeast-1|eu-central-1|us-east-1|cn-hongkong)\.maas\.aliyuncs\.com", args.host):
             raise SystemExit("业务空间域名无效")
         save_password(json.dumps({"host":args.host,"key":key}), "studio.zhongzi.dashscope", "api")
+    elif args.provider == "claude":
+        save_password(key, "studio.zhongzi.eva.claude", "api")
     elif args.provider == "eva":
         save_password(key, "studio.zhongzi.eva", "api")
     elif args.provider == "minimax":

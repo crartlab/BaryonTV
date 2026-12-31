@@ -72,7 +72,7 @@ async function readChunk(file,size,offset){
 // The upload service needs a file digest first. Read in chunks on both passes.
 export async function upload(key,filename,request,active,label,kind='image'){
   const ext=extOf(filename);
-  if(kind==='video'&&ext!=='mp4')throw Error(label+'请使用 MP4 视频');
+  if(kind==='video'&&!['mp4','mov'].includes(ext))throw Error(label+'请使用 MP4 或 MOV 视频');
   if(kind==='audio'&&!['mp3','wav'].includes(ext))throw Error(label+'请使用 MP3 或 WAV 音频');
   if(kind==='image'&&!['jpg','jpeg','png','webp'].includes(ext))throw Error(label+'请使用 JPG、PNG 或 WebP 图片');
   const file=await open(filename,'r');

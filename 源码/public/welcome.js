@@ -7,7 +7,7 @@ export function installWelcome({state,request,update,onEnter}){
   const saved=document.createElement('div');saved.className='keySaved';saved.hidden=true;
   saved.innerHTML='<span class="keyMask" role="img" aria-label="已隐藏的 API Key">••••••••••••</span><button type="button" class="action copyKey">复制 Key</button><button type="button" class="action replaceKey">更换</button>';
   form.before(saved);form.after(feedback);
-  return {id,details,form,key:form.elements.apiKey,label:{eva:'EVA API Key',grs:'GRS AI Key'}[id],
+  return {id,details,form,key:form.elements.apiKey,label:{claude:'Claude 专属 EVA Key',eva:'EVA API Key',grs:'GRS AI Key'}[id],
     hint:details.querySelector('.keyHint'),feedback,saved,copy:saved.querySelector('.copyKey'),replace:saved.querySelector('.replaceKey'),
     instructions:details.querySelector('.envInstructions'),editing:false};
  });
@@ -19,8 +19,8 @@ export function installWelcome({state,request,update,onEnter}){
    const response=await fetch('/announcement.json',{cache:'no-cache'});
    if(!response.ok)return;
    const copy=await response.json();
-   for(const field of ['studio','author','message','contact','recommendation','license']){
-    const element=dialog.querySelector('[data-copy="'+field+'"]');
+   for(const element of dialog.querySelectorAll('[data-copy]')){
+    const field=element.dataset.copy;
     if(typeof copy[field]==='string'&&copy[field].trim())element.textContent=copy[field];
    }
    for(const link of document.querySelectorAll('[data-dashboard]')){
@@ -51,7 +51,8 @@ export function installWelcome({state,request,update,onEnter}){
    const configured=Boolean(state[p.id]);
    p.saved.hidden=!configured;
    if(p.id==='eva')p.details.querySelector('.checkEva').hidden=!configured||p.editing;
-   p.copy.hidden=!state.workspaceFolders;
+   if(p.id==='claude')p.details.querySelector('.checkClaude').hidden=!(configured||state.eva)||p.editing;
+   p.copy.hidden=p.id==='claude'||!state.workspaceFolders;
    p.replace.hidden=mode!=='keychain';
    p.replace.textContent=p.editing?'取消更换':'更换';
    p.form.hidden=mode!=='keychain'||(configured&&!p.editing);
@@ -97,7 +98,21 @@ export function installWelcome({state,request,update,onEnter}){
     check.disabled=true;p.feedback.textContent='正在查询模型列表…';
     try{
      const m=await request('/api/settings/eva-check','POST',{});
-     p.feedback.textContent=[['Nano Banana 3',m.banana3],['Muse 2 多分辨率',m.museFlexible],['Muse V2 1080p',m.muse],['Muse V2 720p',m.muse720],['Kling 4.5 Preview',m.kling],['Kling 4.5 线路 L',m.klingLineL],['Kling 4.5 特价线路 A',m.klingLineA],['HappyWan NV',m.happyNV],['HappyWan 按秒',m.happy],['HappyWan 按条',m.happyRequest],['Wan AC',m.wanAC],['H3',m.h3],['H3 帧控制',m.h3Frames],['Muse 2 L',m.museStable],['MJ V9',m.mjV9],['GPT-6.2 Sol',m.sol],['MiniMax Music 3',m.music3],['Suno v6',m.suno],['Suno 分轨',m.stems]].map(([name,ok])=>name+(ok?' 已列出':' 未列出')).join(' · ');
+     p.feedback.textContent=[['Nano Banana 3',m.banana3],['MAGI 2.5 按次',m.magi],['Muse 2 多分辨率',m.museFlexible],['Muse V2 1080p',m.muse],['Muse V2 720p',m.muse720],['Kling 4.5 Preview',m.kling],['Kling 4.5 线路 L',m.klingLineL],['Kling 4.5 特价线路 A',m.klingLineA],['HappyWan NV',m.happyNV],['HappyWan 按秒',m.happy],['HappyWan 按条',m.happyRequest],['Wan AC',m.wanAC],['H3',m.h3],['H3 帧控制',m.h3Frames],['Muse 2 L',m.museStable],['MJ V9',m.mjV9],['GPT-6.2 Sol',m.sol],['MiniMax Music 3',m.music3],['Suno v6',m.suno],['Suno 分轨',m.stems]].map(([name,ok])=>name+(ok?' 已列出':' 未列出')).join(' · ');
+    }catch(err){p.feedback.textContent=err.message;}
+    finally{check.disabled=false;}
+   };
+  }
+  if(p.id==='claude'){
+   const check=p.details.querySelector('.checkClaude');
+   check.onclick=async()=>{
+    check.disabled=true;p.feedback.textContent='正在查询模型列表…';
+    try{
+     const {dedicated,available}=await request('/api/settings/claude-check','POST',{});
+     const missing=state.claudeModels.filter(m=>!available.includes(m.id)).map(m=>m.name);
+     const status=missing.length?'列表暂未显示 '+missing.join('、')+'，仍可发送，以实际调用为准。':
+      '已列出 '+state.claudeModels.map(m=>m.name).join('、')+'。';
+     p.feedback.textContent=(dedicated?'专属 Key':'通用 Key')+' · '+status;
     }catch(err){p.feedback.textContent=err.message;}
     finally{check.disabled=false;}
    };
@@ -122,6 +137,7 @@ export function installWelcome({state,request,update,onEnter}){
    await request('/api/settings/'+p.id+'-key','POST',{key});
    state[p.id]=true;p.editing=false;keyState();p.feedback.textContent='已配置，已保存到本机登录钥匙串。';
    await update(true).then(keyState,()=>{});
+   if(p.id==='claude'||p.id==='eva')document.dispatchEvent(new Event('eva-keys-changed'));
   }catch(err){p.feedback.textContent=err.message;}
   finally{submit.disabled=false;}
   };

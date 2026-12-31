@@ -11,7 +11,7 @@
 请从 https://github.com/crartlab/BaryonTV/releases/latest 安装或更新「BaryonTV｜重子工作台」。
 先识别本机系统、芯片、已有版本及安装位置。升级时沿用已安装的类型，旧版 Mac 合辑按实际使用的桌面版和网页版分别更新。
 首次安装时，Windows 10/11 x64 选 Windows 版（测试版），Apple 芯片 Mac 选 macOS 版。如果我指定用浏览器或侧栏，选网页版。系统不匹配时请停止并说明。
-按该版本发布页的 SHA-256 校验安装包，按随包说明完整解压。等工作保存、生成与导出结束后再切换，保留原有项目、画布、素材、历史记录、数据目录和 API Key 配置。
+按该版本发布页链接的 SHA-256 校验值核对安装包，按随包说明完整解压。等工作保存、生成与导出结束后再切换，保留原有项目、画布、素材、历史记录、数据目录和 API Key 配置。
 启动新版，在「设置 → 本机服务」核对版本，验证画布和项目目录正常，并告诉我实际安装位置和打开方式。
 ```
 
@@ -31,23 +31,31 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 ## 下载与安装
 
-**[v1.2.81 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.81)**　·　[更新说明](docs/更新说明-v1.2.81.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
+**[v1.2.86 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.86)**　·　[更新说明](docs/更新说明-v1.2.86.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
 
-本版将 Midjourney 统一为 EVA V9，默认 Relax、1K，可切换原生 2K HD。仪表盘与密钥设置保留 GRS AI 和 EVA。使用旧版 MiniMax 官方音乐或阿里云百炼 HappyWan 直连节点时，请先在「参数 → 接口」手动切换。已生成的作品和历史记录保留。
+从 v1.2.81 升级后，可以直接在画布右侧与 Agent 讨论分镜，在节点内对照原稿优化提示词，也可以用 MAGI 2.5 生成视频。原有项目、画布、素材、历史记录和密钥配置保留。
 
 选一个版本，完整解压后按下表启动。要在浏览器或 Codex 侧栏使用，直接下载网页版即可。
 
 | 下载 | 适用环境 | 完整解压后启动 |
 | --- | --- | --- |
-| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.81/BaryonTV-1.2.81-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
-| [macOS 版 · 107 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.81/BaryonTV-1.2.81-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
-| [网页版 · 236 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.81/BaryonTV-1.2.81-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
+| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.86/BaryonTV-1.2.86-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
+| [macOS 版 · 107 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.86/BaryonTV-1.2.86-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
+| [网页版 · 236 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.86/BaryonTV-1.2.86-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
 
 三个包都内置 Node.js、Python、FFmpeg 和 FFprobe。网页版包含两个系统的运行环境，在本机浏览器中使用。macOS 应用使用本机签名，未经 Apple 公证。
 
 **Windows 测试说明**　已完成路径和界面模拟及安装包校验，尚未通过 Windows 实机验证。找不到 Edge 时，Windows 版会尝试在默认浏览器打开。Windows 上的两种启动方式均通过用户环境变量配置在线模型，暂不含 macOS 钥匙串、本机配音、剪映直连及 MCP 依赖。详见 [Windows 使用说明](发布工具/Windows网页版说明.md)。
 
 **旧版升级**　先保存工作，等生成和导出结束后退出旧版。Windows 请关闭旧服务窗口。保留原有项目文件夹、本机数据目录和密钥配置，解压到新目录后启动。刷新已打开的网页，在「设置 → 本机服务」核对版本。同一台电脑上的客户端和网页版默认共用项目数据。Mac 上若移动网页版目录，请同步更新 MCP 路径。GitHub 自动提供的 Source code 仅包含源码。
+
+## v1.2.86 更新亮点
+
+- **画布 Agent**　点右上角「Agent」，用 Claude Opus 5.6 讨论分镜和剪辑。每张画布单独保存对话，可新建话题、切回历史，也可引用正在编辑的提示词。
+- **提示词优化**　在文本或生成节点中点「保存」旁的「提示词优化」，写明想改的地方。对照原稿后，点「采用优化稿」写回草稿。默认使用 Claude Sonnet 5.6，可切换 Opus 5.6。
+- **MAGI 2.5 视频**　按 N，选择「视频生成 → MAGI 2.5」。固定 1080p，4–30 秒，可开关声音。支持文生视频、首帧、首尾帧及多模态参考。EVA 按次线路参考价为 ¥2.50/条。
+- **画布布局**　空画布保留图像、视频、音乐三张大卡片。顶栏取消「生成节点」，双击空白处、按 N 或点左侧「＋」可添加节点。设置在最右上角，选择、平移和缩放工具移到左下角。
+- **稳定性**　修复部分 Claude 请求报错和 macOS 本机服务重启卡住的问题。若模型未出现在查询列表中，仍可尝试发送。更新欢迎页的非营利说明和第三方计费说明。
 
 ## 从第一张画布开始
 
@@ -58,11 +66,26 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 无需配置在线模型就能先试本地流程。拖入三张图，按住 Shift 依次选中，点「拼图」，选择三宫格并导出 PNG。
 
+## 在画布里讨论和改稿
+
+**想讨论一个镜头时**，打开节点编辑器，点右上角「Agent → 引用当前提示词」，在输入框补充你的问题。例如“保留开头和结尾，帮我把中间的追逐拆成三个镜头”。对话保存在本机，不随画布包导出。每次最多带入本对话最近 12 轮问答，历史文字计入输入用量。不会自动发送整张画布或参考图片。
+
+**只想改一次提示词时**，点「提示词优化」，输入修改要求并发送。采用优化稿后再点「保存」。这次请求与对话历史分开，不会触发图片或视频生成。
+
+两项功能均可使用通用 EVA Key。需要单独配置时，Mac 打开「设置 → 配置 EVA · Claude 提示词优化与 Agent」，Windows 设置用户环境变量 `EVA_CLAUDE_API_KEY` 并重启服务。专属 Key 只用于这两项功能。
+
+| Claude 模型 | 用途 | 输入 / 百万 Token | 输出 / 百万 Token |
+| --- | --- | ---: | ---: |
+| Sonnet 5.6 | 提示词优化默认模型 | ¥3.65 | ¥18.25 |
+| Opus 5.6 | 画布 Agent、可选提示词优化 | ¥7.30 | ¥36.50 |
+
+以上是工作台内置的 EVA 参考价，实际以服务商账单为准。
+
 ## 模型与数据
 
 Mac 通过「设置」配置模型服务，密钥可保存在 macOS 登录钥匙串。Windows 请按使用说明设置用户环境变量。画布、项目素材和剪辑在本机管理。调用在线模型时，提示词和所需参考素材会发往所选服务商。
 
-- 图像可用 Nano Banana 3、Midjourney 等。视频可用可灵 4.5、HappyWan、Wan 3.0、MiniMax H3 和 Muse 2 等。
+- 图像可用 Nano Banana 3、Midjourney 等。视频可用可灵 4.5、HappyWan、Wan 3.0、MiniMax H3、Muse 2 和 MAGI 2.5 等。
 - 音乐支持 Suno 和 MiniMax Music 3。文本可用 GPT-6.2 Sol 等。
 - 自动比价使用版本内置价表，实际费用以服务商账单为准。若素材有平台限制，先在「参数 → 接口」指定平台。
 
@@ -78,7 +101,7 @@ codex mcp add zhongzi-tv -- "$PWD/runtime/arm64/python/bin/python3" -B -E -s "$P
 
 > 在重子工作台新建一张「夜班车」画布。把末班车进站、乘客上车、车窗倒影、街灯远去写成四个分镜，横向排列。每个分镜下方连接一个视频生成节点，先让我检查提示词，暂不提交生成。
 
-[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.81.txt) · [源码构建](docs/构建.md)
+[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.86.txt) · [源码构建](docs/构建.md)
 
 ---
 
