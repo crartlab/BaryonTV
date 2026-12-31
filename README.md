@@ -31,17 +31,17 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 ## 下载与安装
 
-**[v1.2.86 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.86)**　·　[更新说明](docs/更新说明-v1.2.86.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
+**[v1.2.88 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.88)**　·　[更新说明](docs/更新说明-v1.2.88.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
 
-从 v1.2.81 升级后，可以直接在画布右侧与 Agent 讨论分镜，在节点内对照原稿优化提示词，也可以用 MAGI 2.5 生成视频。原有项目、画布、素材、历史记录和密钥配置保留。
+从 v1.2.86 升级后，每个节点都能保存多次提示词优化结果。视频节点新增 30 条可组合的镜头指令。原有项目、画布、素材、Agent 对话和密钥配置可继续使用。
 
 选一个版本，完整解压后按下表启动。要在浏览器或 Codex 侧栏使用，直接下载网页版即可。
 
 | 下载 | 适用环境 | 完整解压后启动 |
 | --- | --- | --- |
-| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.86/BaryonTV-1.2.86-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
-| [macOS 版 · 107 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.86/BaryonTV-1.2.86-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
-| [网页版 · 236 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.86/BaryonTV-1.2.86-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
+| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.88/BaryonTV-1.2.88-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
+| [macOS 版 · 107 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.88/BaryonTV-1.2.88-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
+| [网页版 · 236 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.88/BaryonTV-1.2.88-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
 
 三个包都内置 Node.js、Python、FFmpeg 和 FFprobe。网页版包含两个系统的运行环境，在本机浏览器中使用。macOS 应用使用本机签名，未经 Apple 公证。
 
@@ -49,13 +49,11 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 **旧版升级**　先保存工作，等生成和导出结束后退出旧版。Windows 请关闭旧服务窗口。保留原有项目文件夹、本机数据目录和密钥配置，解压到新目录后启动。刷新已打开的网页，在「设置 → 本机服务」核对版本。同一台电脑上的客户端和网页版默认共用项目数据。Mac 上若移动网页版目录，请同步更新 MCP 路径。GitHub 自动提供的 Source code 仅包含源码。
 
-## v1.2.86 更新亮点
+## v1.2.88 更新亮点
 
-- **画布 Agent**　点右上角「Agent」，用 Claude Opus 5.6 讨论分镜和剪辑。每张画布单独保存对话，可新建话题、切回历史，也可引用正在编辑的提示词。
-- **提示词优化**　在文本或生成节点中点「保存」旁的「提示词优化」，写明想改的地方。对照原稿后，点「采用优化稿」写回草稿。默认使用 Claude Sonnet 5.6，可切换 Opus 5.6。
-- **MAGI 2.5 视频**　按 N，选择「视频生成 → MAGI 2.5」。固定 1080p，4–30 秒，可开关声音。支持文生视频、首帧、首尾帧及多模态参考。EVA 按次线路参考价为 ¥2.50/条。
-- **画布布局**　空画布保留图像、视频、音乐三张大卡片。顶栏取消「生成节点」，双击空白处、按 N 或点左侧「＋」可添加节点。设置在最右上角，选择、平移和缩放工具移到左下角。
-- **稳定性**　修复部分 Claude 请求报错和 macOS 本机服务重启卡住的问题。若模型未出现在查询列表中，仍可尝试发送。更新欢迎页的非营利说明和第三方计费说明。
+- **按节点找回优化稿**　打开文本或生成节点，点「保存」旁的「提示词优化」。只要本机服务保持运行，收起侧栏后仍会继续处理。每次成功的结果都会保存在本机，即使没有采用。重新打开可见最新一稿，在「优化记录」里可切回旧稿，对照原文、修改要求、模型和用量。
+- **30 条视频快捷指令**　覆盖剧情与叙事、镜头与调度、摄影与运镜、动作与表演、节奏与剪辑、光影与美学。可以多选或全选，再手写补充要求。「清空」只取消勾选。点「发送」合并为一次请求，所选指令计入输入用量。[查看全部指令和用法](docs/视频提示词优化快捷指令.md)
+- **默认使用 Claude Opus 5.6**　节点提示词优化仍可切换 Sonnet 5.6。选择「调整要求」可以恢复上一次的指令和手写内容，点「新优化」从当前草稿开始。
 
 ## 从第一张画布开始
 
@@ -70,14 +68,14 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 **想讨论一个镜头时**，打开节点编辑器，点右上角「Agent → 引用当前提示词」，在输入框补充你的问题。例如“保留开头和结尾，帮我把中间的追逐拆成三个镜头”。对话保存在本机，不随画布包导出。每次最多带入本对话最近 12 轮问答，历史文字计入输入用量。不会自动发送整张画布或参考图片。
 
-**只想改一次提示词时**，点「提示词优化」，输入修改要求并发送。采用优化稿后再点「保存」。这次请求与对话历史分开，不会触发图片或视频生成。
+**只想改一段提示词时**，点「提示词优化」，写明想改的地方并发送。确认后点「采用优化稿」，再点「保存」。查看旧稿不会修改节点或产生费用。历史记录不会自动发给模型，也不随画布包导出。删除节点会清除该节点的优化记录。
 
 两项功能均可使用通用 EVA Key。需要单独配置时，Mac 打开「设置 → 配置 EVA · Claude 提示词优化与 Agent」，Windows 设置用户环境变量 `EVA_CLAUDE_API_KEY` 并重启服务。专属 Key 只用于这两项功能。
 
 | Claude 模型 | 用途 | 输入 / 百万 Token | 输出 / 百万 Token |
 | --- | --- | ---: | ---: |
-| Sonnet 5.6 | 提示词优化默认模型 | ¥3.65 | ¥18.25 |
-| Opus 5.6 | 画布 Agent、可选提示词优化 | ¥7.30 | ¥36.50 |
+| Opus 5.6 | 画布 Agent 和提示词优化默认模型 | ¥7.30 | ¥36.50 |
+| Sonnet 5.6 | 提示词优化可选模型 | ¥3.65 | ¥18.25 |
 
 以上是工作台内置的 EVA 参考价，实际以服务商账单为准。
 
@@ -101,7 +99,7 @@ codex mcp add zhongzi-tv -- "$PWD/runtime/arm64/python/bin/python3" -B -E -s "$P
 
 > 在重子工作台新建一张「夜班车」画布。把末班车进站、乘客上车、车窗倒影、街灯远去写成四个分镜，横向排列。每个分镜下方连接一个视频生成节点，先让我检查提示词，暂不提交生成。
 
-[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.86.txt) · [源码构建](docs/构建.md)
+[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.88.txt) · [源码构建](docs/构建.md)
 
 ---
 

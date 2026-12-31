@@ -77,9 +77,9 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
      cfg.route==='suno-extend'||cfg.route==='speech'||(cfg.route==='midjourney'&&!form.elements.model.value))return null;
   const target=cfg.route==='midjourney'?'midjourney':route.kind==='note'?'text':route.kind==='audio'?'music':route.kind;
   const limit=target==='video'?(route.promptLimit??12000):target==='midjourney'?(route.lines?.[cfg.model]?.limit??5000):text.maxLength;
-  return {key:cfg.route+'|'+cfg.model+'|'+limit,label:q('.editorModel').textContent,target,limit,linked:edges.some(e=>e.role==='prompt')};
+  return {key:cfg.route+'|'+cfg.model+'|'+limit,label:q('.editorModel').textContent,target,limit,duration:cfg.duration,muted:cfg.audio===false,linked:edges.some(e=>e.role==='prompt')};
  }
- const optimize=attachOptimizer({form,text,state,request,toast,context:optimizationContext});
+ const optimize=attachOptimizer({form,text,node,state,request,toast,context:optimizationContext});
  function renderInputs(){
   const c=kindFor(), boardNodes=state.nodes;
   const route=form.elements.route.value==='muse'?{...c,frames:c.lines[form.elements.model.value].frames}:c;
@@ -504,7 +504,7 @@ export function noteEditor(node,{state,request,mutate,toast,close}){
  text.value=node.text||'';
  summary.textContent=node.title;
  const reload=form.querySelector('.reloadNote');
- const optimize=attachOptimizer({form,text,state,request,toast,context:()=>reload.hidden?
+ const optimize=attachOptimizer({form,text,node,state,request,toast,context:()=>reload.hidden?
   {key:node.id,target:'text',label:'文本节点',limit:text.maxLength}:null});
  optimize.hidden=!state.claudeModels?.length;
  function accept(n){base=n;latest=n;text.value=n.text||'';reload.hidden=true;optimize.disabled=false;error.textContent='';}

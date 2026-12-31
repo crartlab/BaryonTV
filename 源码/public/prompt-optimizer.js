@@ -1,3 +1,4 @@
+import {videoGroups,directionSummary} from './video-directions.js';
 import {icon} from './icons.js';
 import {videoPrompt,videoPromptBody} from './video-prompt.js';
 
@@ -21,12 +22,53 @@ export function usageLabel(data){
 const suggested={
  midjourney:['精简描述，保留参数','强化光影和构图','改为英文提示词'],
  image:['强化主体与构图','细化光影和材质','精简重复描述'],
- video:['让动作更连贯','细化运镜和节奏','精简重复描述'],
  music:['明确节奏与配器','强化情绪变化','精简风格描述'],
  text:['精简重复描述','梳理表达顺序','保留细节，润色措辞']
 };
 
-export function attachOptimizer({form,text,state,request,toast,context}){
+function videoChoices(intro,summary){
+ intro.classList.add('optVideo');
+ intro.innerHTML=`
+  <div class="optPickBar">
+   <b>快捷指令</b><span role="status"></span>
+   <button class="optAll">全选</button><button class="optClear">清空</button>
+  </div>
+  <div class="optGuide"></div>`;
+ const all=intro.querySelector('.optAll'),clear=intro.querySelector('.optClear');
+ const count=intro.querySelector('[role=status]'),guide=intro.querySelector('.optGuide');
+ const help='可多选，按剧情需要取舍。下方可补充具体要求。';
+ const buttons=new Map();
+ guide.textContent=help;
+ let ids=[];
+ function set(values=[]){
+  const selected=new Set(values);
+  ids=[...buttons.keys()].filter(id=>selected.has(id));
+  for(const [id,chip] of buttons)chip.setAttribute('aria-pressed',String(selected.has(id)));
+  count.textContent=ids.length+' / '+buttons.size;
+  clear.disabled=!ids.length;all.disabled=ids.length===buttons.size;
+  summary.textContent=ids.length?'已选 '+ids.length+' 项 · 合并为一次优化':'仅发送当前文字，不上传参考素材';
+ }
+ for(const [name,items] of videoGroups){
+  const group=document.createElement('div');
+  group.className='optGroup';group.setAttribute('role','group');group.setAttribute('aria-label',name);
+  const heading=document.createElement('strong');heading.textContent=name;group.append(heading);
+  for(const [id,label,description] of items){
+   const chip=document.createElement('button');
+   chip.type='button';chip.textContent=label;chip.title=description;
+   chip.onclick=()=>set(ids.includes(id)?ids.filter(value=>value!==id):[...ids,id]);
+   chip.onfocus=chip.onmouseenter=()=>{guide.textContent=description;};
+   chip.onblur=chip.onmouseleave=()=>{guide.textContent=help;};
+   buttons.set(id,chip);group.append(chip);
+  }
+  intro.append(group);
+ }
+ all.onclick=()=>set(buttons.keys());
+ clear.onclick=()=>set();
+ set();
+ return {set,get:()=>ids};
+}
+
+export function attachOptimizer({form,text,node,state,request,toast,context}){
  const button=document.createElement('button');
  button.type='button';button.className='optimizePrompt';button.setAttribute('aria-haspopup','dialog');
  button.innerHTML=icon('spark')+'提示词优化';
@@ -36,13 +78,10 @@ export function attachOptimizer({form,text,state,request,toast,context}){
   if(!ctx||button.disabled||form.inert)return;
   const snapshot=text.value;
   const original=ctx.target==='video'?videoPromptBody(snapshot):snapshot.trim();
-  if(!original){
-   toast(ctx.linked?'正文来自连线，请打开上游文本节点优化。':'请先在编辑框里填写提示词。');
-   text.focus();return;
-  }
-  openOptimizer({state,request,ctx,original,apply(value){
+  const owner={board:node.board,node:node.id};
+  openOptimizer({state,request,ctx,owner,original,apply(value){
    const current=context();
-   if(!form.isConnected||form.inert||button.disabled||current?.key!==ctx.key||text.value!==snapshot){
+   if(state.board!==owner.board||!form.isConnected||form.inert||button.disabled||current?.key!==ctx.key||text.value!==snapshot){
     return '原编辑框已变化，请复制优化稿后重新核对。';
    }
    const next=ctx.target==='video'?videoPrompt(value):value;
@@ -55,17 +94,23 @@ export function attachOptimizer({form,text,state,request,toast,context}){
  return button;
 }
 
-function openOptimizer({state,request,ctx,original,apply}){
+function openOptimizer({state,request,ctx,owner,original,apply}){
  const dialog=document.createElement('dialog');
  dialog.className='optimizer';dialog.setAttribute('aria-labelledby','optTitle');
  dialog.innerHTML=`
   <div class="optHead"><strong id="optTitle">${icon('spark')}提示词优化</strong><span>Claude · EVA</span>
    <button type="button" class="optClose" aria-label="关闭提示词优化">${icon('close')}</button></div>
   <div class="optBody">
+   <div class="optHistory" hidden>
+    <label for="optRecords">优化记录 <span></span></label>
+    <select id="optRecords" aria-label="该节点的优化记录"></select>
+    <button class="optNew">新优化</button>
+   </div>
    <div class="optRateHead"><b>模型</b><span>每百万 Token · 人民币</span></div>
    <div class="optRates" role="radiogroup" aria-label="Claude 模型"></div>
    <div class="optConnection"><span role="status"></span><button class="optSetup">配置专属 Key</button></div>
    <details class="optQuote"><summary><b>原提示词</b><span></span></summary><div></div></details>
+   <div class="optNotice" hidden></div>
    <div class="optIntro"><b>想怎么改这段提示词？</b><div class="optHints"></div></div>
    <div class="optMessage" hidden></div>
    <div class="optStatus" role="status" hidden></div>
@@ -82,7 +127,7 @@ function openOptimizer({state,request,ctx,original,apply}){
     <div class="optActions"><span>仅发送当前文字，不上传参考素材</span><button class="primary optSend">发送 ↗</button></div>
    </div>
    <div class="optActions optReview" hidden><button class="optAgain">调整要求</button><button class="primary optApply">采用优化稿</button></div>
-   <div class="optFine">每次独立优化，按实际用量计费。以 EVA 结算为准。</div>
+   <div class="optFine">结果自动保存在本机。查看记录免费，发送按 EVA 实际用量计费。</div>
   </div>`;
  const q=s=>dialog.querySelector(s);
  const input=q('.optCompose textarea'),result=q('.optReply textarea'),send=q('.optSend'),error=q('.optError');
@@ -97,9 +142,19 @@ function openOptimizer({state,request,ctx,original,apply}){
   rates.append(row);return radio;
  });
  const selected=()=>state.claudeModels[inputs.findIndex(el=>el.checked)];
- q('.optQuote summary span').textContent=ctx.label+' · '+original.length+' 字';
- q('.optQuote div').textContent=original;
- for(const hint of suggested[ctx.target]){
+ const modelName=id=>state.claudeModels.find(model=>model.id===id)?.name??id;
+ const picker=q('#optRecords'),notice=q('.optNotice');
+ const empty=ctx.linked?'正文来自连线，请在上游文本节点优化。':'请先在编辑框里填写提示词。';
+ function quote(entry){
+  const source=entry?.original??original;
+  q('.optQuote').open=false;
+  q('.optQuote summary span').textContent=(entry&&entry.target!==ctx.target?'历史原文':ctx.label)+' · '+source.length+' 字';
+  q('.optQuote div').textContent=source;
+  notice.textContent=entry&&(source!==original&&entry.text!==original||entry.target!==ctx.target)?'当前草稿与记录不同，采用后会替换当前草稿。':!entry&&!original?empty:'';
+  notice.hidden=!notice.textContent;
+ }
+ const choices=ctx.target==='video'?videoChoices(q('.optIntro'),q('.optCompose span')):null;
+ for(const hint of suggested[ctx.target]??[]){
   const chip=document.createElement('button');chip.textContent=hint;
   chip.onclick=()=>{
    const next=(input.value.trim()?input.value.trim()+'，':'')+hint;
@@ -108,26 +163,95 @@ function openOptimizer({state,request,ctx,original,apply}){
   };
   q('.optHints').append(chip);
  }
- let busy=false,answered=false;
+ let loading=false,running=null,answer=null,timer;
  function update(){
-  const configured=state.claude||state.eva;
-  send.disabled=busy||answered||!configured;
-  inputs.forEach(el=>el.disabled=busy||answered);
-  q('.optSetup').disabled=busy||answered;
+  const configured=state.claude||state.eva,locked=loading||!!running;
+  send.disabled=locked||!!answer||!configured||!original;
+  picker.disabled=q('.optNew').disabled=locked;
+  result.readOnly=loading;
+  inputs.forEach(el=>el.disabled=locked);
+  q('.optSetup').disabled=locked;
+  q('.optRateHead').hidden=rates.hidden=q('.optConnection').hidden=!!answer;
   info.textContent=claudeKeyLabel(state);
   info.classList.toggle('warn',!configured);
-  q('.optCompose').hidden=busy||answered;
-  q('.optIntro').hidden=busy||answered;
-  q('.optMessage').hidden=!busy&&!answered;
-  q('.optStatus').hidden=!busy;
-  q('.optReply').hidden=q('.optReview').hidden=!answered;
+  q('.optCompose').hidden=q('.optIntro').hidden=!!running||!!answer;
+  q('.optMessage').hidden=!running&&!answer;
+  q('.optStatus').hidden=!running;
+  q('.optReply').hidden=q('.optReview').hidden=!answer;
+  q('.optAgain').disabled=loading;
+  q('.optApply').disabled=loading||!answer||!!issue();
  }
+ function showRecords(records,id){
+  picker.replaceChildren(new Option('当前草稿',''));
+  for(const item of records){
+   const date=new Date(item.created).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+   const title=date+' · '+(item.caption||'整体优化')+' · '+modelName(item.model);
+   picker.add(new Option(title,String(item.id)));
+  }
+  picker.value=id?String(id):'';
+  q('.optHistory span').textContent=records.length;
+  q('.optHistory').hidden=!records.length;
+ }
+ function compose(instruction='',shots){
+  choices?.set(shots?.ids);
+  answer=null;picker.value='';input.value=instruction;
+  quote();message('');update();input.focus();q('.optBody').scrollTop=0;
+ }
+ function display(entry,pending=false){
+  running=pending?entry:null;
+  answer=pending?null:entry;
+  quote(entry);
+  const summary=directionSummary(entry.shots?.ids);
+  q('.optMessage').textContent=[summary,entry.instruction].filter(Boolean).join('\n')||'整体优化，保留原意';
+  if(pending){
+   q('.optStatus').textContent=modelName(entry.model)+' 正在优化… 关闭侧栏后，结果仍会保存到这个节点。';
+  }else{
+   result.value=entry.text;
+   result.scrollTop=0;
+   q('.optReplyHead b').textContent=modelName(entry.model)+' · 优化稿';
+   q('.optCopy').textContent='复制';
+   q('.optUsage').textContent=usageLabel(entry);
+   validate();
+  }
+  update();
+ }
+ // Reopening a running optimization only polls the local store, never the paid endpoint.
+ async function load(id){
+  const waiting=running;
+  loading=true;message('');update();
+  try{
+   const data=await request('/api/prompt/history','POST',{...owner,id});
+   if(!dialog.open)return;
+   showRecords(data.records,data.record?.id);
+   if(data.running){
+    display({...data.running,previous:data.records[0]?.id},true);
+    timer=setTimeout(()=>load(),1200);
+   }else if(waiting&&data.record?.id===waiting.previous){
+    running=null;compose(waiting.instruction,waiting.shots);
+    message('本次优化没有返回新稿，请检查连接或模型权限。');
+   }else if(data.record)display(data.record);
+   else quote();
+  }catch(err){
+   running=null;picker.value=answer?String(answer.id):'';
+   if(waiting)compose(waiting.instruction,waiting.shots);
+   message('读取优化记录失败，'+err.message);
+  }finally{
+   loading=false;if(dialog.open)update();
+  }
+ }
+ function startNew(){inputs[0].checked=true;compose();}
+ picker.onchange=()=>picker.value?load(Number(picker.value)):startNew();
+ q('.optNew').onclick=startNew;
  function message(value){error.textContent=value;error.hidden=!value;}
  function draft(){return ctx.target==='video'?videoPromptBody(result.value):result.value.trim();}
- function validate(){
+ function issue(){
   const value=draft(),over=value.length-limit;
-  q('.optApply').disabled=!value||over>0;
-  message(over>0?'优化稿超出 '+over+' 个字符，请精简后再采用。':'');
+  return !value?'优化稿不能为空。':over>0?'优化稿超出 '+over+' 个字符，请精简后再采用。':'';
+ }
+ function validate(){
+  const reason=issue();
+  q('.optApply').disabled=loading||!!reason;
+  message(reason||(answer?.unsaved?'优化稿未能保存到本机，请先复制再关闭。':''));
  }
  result.oninput=validate;
  rates.onchange=update;
@@ -136,47 +260,38 @@ function openOptimizer({state,request,ctx,original,apply}){
   dialog.close();
   configureClaude();
  };
- q('.optAgain').onclick=()=>{
-  answered=false;message('');update();input.focus();
- };
+ q('.optAgain').onclick=()=>compose(answer.instruction,answer.shots);
  q('.optCopy').onclick=async()=>{
   try{await navigator.clipboard.writeText(result.value);q('.optCopy').textContent='已复制';}
   catch{result.focus();result.select();message('已选中优化稿，请使用系统复制快捷键。');}
  };
  q('.optApply').onclick=()=>{
-  if(!answered||!draft()||draft().length>limit)return;
-  const issue=apply(draft());
-  if(issue)message(issue);else dialog.close();
+  if(!answer||loading||issue())return;
+  const error=apply(draft());
+  if(error)message(error);else dialog.close();
  };
  send.title='发送（⌘ / Ctrl + Enter）';
  input.onkeydown=e=>{
   if(!e.isComposing&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();send.click();}
  };
  send.onclick=async()=>{
-  if(send.disabled||busy||answered)return;
+  if(send.disabled||running||answer||loading)return;
   const model=selected(),instruction=input.value.trim();
-  busy=true;message('');
-  q('.optMessage').textContent=instruction||'整体优化，保留原意';
-  q('.optStatus').textContent=model.name+' 正在优化… 关闭侧栏不会取消已提交的请求。';
-  q('.optCopy').textContent='复制';
-  q('.optQuote').open=false;update();
+  const shots=choices?.get().length?{ids:choices.get(),duration:ctx.duration,muted:ctx.muted}:undefined;
+  message('');
+  display({model:model.id,target:ctx.target,original,instruction,shots},true);
   try{
-   const data=await request('/api/prompt/optimize','POST',{model:model.id,text:original,target:ctx.target,instruction,limit});
+   const data=await request('/api/prompt/optimize','POST',{...owner,model:model.id,text:original,target:ctx.target,instruction,limit,shots});
    if(!dialog.open)return;
-   result.value=data.text;
-   q('.optReplyHead b').textContent=model.name+' · 优化稿';
-   q('.optUsage').textContent=usageLabel(data);
-   answered=true;validate();
-  }catch(err){message(err.message||'暂时无法连接 EVA，请稍后重试。');}
-  finally{
-   busy=false;
-   if(dialog.open){
-    update();
-    if(answered){result.scrollTop=0;q('.optReply').scrollIntoView({block:'nearest'});}
-    else input.focus();
-   }
+   if(data.id)showRecords(data.records,data.id);
+   display(data);
+   if(dialog.open)q('.optReply').scrollIntoView({block:'nearest'});
+  }catch(err){
+   if(!dialog.open)return;
+   running=null;compose(instruction,shots);
+   message(err.message||'暂时无法连接 EVA，请稍后重试。');
   }
  };
- dialog.onclose=()=>dialog.remove();
- document.body.append(dialog);update();dialog.showModal();
+ dialog.onclose=()=>{clearTimeout(timer);dialog.remove();};
+ document.body.append(dialog);quote();dialog.showModal();load();
 }

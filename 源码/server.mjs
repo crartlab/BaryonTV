@@ -26,6 +26,7 @@ import {roughCuts} from './roughcut.mjs';
 import {finishes,resolveFinish} from './public/node-finish.js';
 import * as eva from './eva.mjs';
 import {vibeStore} from './vibe.mjs';
+import {promptHistory} from './prompt-history.mjs';
 import * as grs from './grs.mjs';
 import * as happywan from './happywan.mjs';
 import {catalog,config,validateInputs,visibleCatalog,readNode} from './catalog.mjs';
@@ -521,7 +522,7 @@ function changeSelection(boardId,action,data){
 
 const finishFiles=Object.fromEntries(finishes.filter(([, ,file])=>file).map(([, ,file])=>['/'+file,file]));
 const files={...finishFiles,
-  '/vibe.js':'vibe.js','/prompt-optimizer.js':'prompt-optimizer.js',
+  '/vibe.js':'vibe.js','/prompt-optimizer.js':'prompt-optimizer.js','/video-directions.js':'video-directions.js',
   '/image-viewer.js':'image-viewer.js','/image-viewer.css':'image-viewer.css',
   '/output-layout.js':'output-layout.js','/stitch-layout.js':'stitch-layout.js','/node-finish.js':'node-finish.js','/eva-editor.js':'eva-editor.js','/muse.js':'muse.js','/video-rates.js':'video-rates.js','/mj-lines.js':'mj-lines.js','/cinema-skills.js':'cinema-skills.js','/desk-audio.js':'desk-audio.js','/board-presence.js':'board-presence.js','/timeline-preview.js':'timeline-preview.js','/workspace.css':'workspace.css','/workspace-controls.js':'workspace-controls.js','/music-editor.js':'music-editor.js','/workspace-surface.js':'workspace-surface.js','/browser-surface.js':'browser-surface.js','/project-menu.js':'project-menu.js','/project-menu.css':'project-menu.css','/desk-layout.js':'desk-layout.js','/desk-timeline.js':'desk-timeline.js','/edit-desk.js':'edit-desk.js','/desk-player.js':'desk-player.js','/edit-desk.css':'edit-desk.css','/video-prompt.js':'video-prompt.js','/note-size.js':'note-size.js','/light.js':'light.js','/welcome.js':'welcome.js','/prism.css':'prism.css','/glass-wave.webp':'glass-wave.webp','/announcement.json':'announcement.json','/support-qr.png':'support-qr.png','/canvas-actions.js':'canvas-actions.js','/open-audio.js':'open-audio.js','/roughcut.js':'roughcut.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/generator.js':'generator.js','/icons.js':'icons.js','/avatar.png':'avatar.png'};
 const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port]);
@@ -529,11 +530,12 @@ let keyReady=grs.configured();
 let evaReady=eva.configured();
 let claudeReady=eva.claudeConfigured();
 const vibe=vibeStore(db,messages=>eva.vibeChat(messages,claudeReady));
+const optimizations=promptHistory(db,data=>eva.optimizePrompt(data,claudeReady),eva.claudeModels[0].id);
 const keyMode=process.env.GRSAI_API_KEY?'environment':process.platform==='darwin'?'keychain':'manual';
 const localSpeech=Boolean(ffmpeg)&&process.platform==='darwin';
 const instance=randomUUID();
 const hasUnfinishedSubmission=db.prepare("SELECT 1 FROM nodes WHERE json_extract(body,'$.status')='submitting' LIMIT 1");
-const busy=()=>Boolean(work.size||activeWrites||vibe.busy()||hasUnfinishedSubmission.get());
+const busy=()=>Boolean(work.size||activeWrites||vibe.busy()||optimizations.busy()||hasUnfinishedSubmission.get());
 async function restartService(res){
   if(restarting||busy())fail('本机服务正在处理保存、生成或导出，请稍后再重启。',409);
   restarting=true;
@@ -696,8 +698,9 @@ const server=http.createServer(async(req,res)=>{
     if(!['open','new'].includes(data.action))fail('未知的对话操作');
     return json(res,vibe.open(b,data));
   }
+  if(req.method==='POST' && p==='/api/prompt/history')return json(res,optimizations.open(await read(req,4096)));
   if(req.method==='POST' && p==='/api/prompt/optimize'){
-    return json(res,await eva.optimizePrompt(await read(req,140000),claudeReady));
+    return json(res,await optimizations.send(await read(req,140000)));
   }
   if(req.method==='POST' && p==='/api/settings/claude-check')return json(res,await eva.checkClaude(claudeReady));
   if(req.method==='POST' && p==='/api/settings/eva-check')return json(res,await eva.check());
@@ -1219,7 +1222,7 @@ server.listen(port,'127.0.0.1',()=>console.log('重子工作台  http://127.0.0.
 function stopService(){
   restarting=true;
   server.close(async()=>{
-    while(work.size||activeWrites||vibe.busy())await delay(100);
+    while(work.size||activeWrites||vibe.busy()||optimizations.busy())await delay(100);
     process.exit(0);
   });
 }

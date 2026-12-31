@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {claudeRequest,claudeModels} from '../源码/eva.mjs';
 
 const sample={text:'A lamp by the book. --no text',target:'midjourney',instruction:'保留英文，强化光影',limit:5000};
-test('提示词优化只提供两条 5.6 线路，默认 Sonnet，价格按百万 Token 展示',()=>{
+test('提示词优化只提供两条 5.6 线路，默认 Opus，价格按百万 Token 展示',()=>{
  assert.deepEqual(claudeModels.map(m=>[m.id,m.input,m.output]),[
-  ['claude-sonnet-5-6',3.65,18.25],['claude-opus-5-6',7.30,36.50]
+  ['claude-opus-5-6',7.30,36.50],['claude-sonnet-5-6',3.65,18.25]
  ]);
  const body=claudeRequest({...sample,system:'ignored',history:['ignored'],images:['ignored'],key:'ignored'});
- assert.equal(body.model,'claude-sonnet-5-6');
+ assert.equal(body.model,'claude-opus-5-6');
  assert.equal(body.stream,false);
  assert.deepEqual(body.messages.map(m=>m.role),['user']);
  assert.deepEqual(JSON.parse(body.messages[0].content),{original:sample.text,revision:sample.instruction});
@@ -146,7 +146,7 @@ test('Claude 列表为空时仍能直接发送，Agent 历史仅含 user 与 ass
  await eva.check();
  assert.deepEqual((await eva.checkClaude(true)).available,[]);
  assert.equal((await eva.vibeChat(history,true)).text,'OK');
- assert.equal((await eva.optimizePrompt(sample,true)).text,'OK');
+ assert.equal((await eva.optimizePrompt({...sample,model:'claude-sonnet-5-6'},true)).text,'OK');
  assert.equal(mock.mock.callCount(),4);
 });
 

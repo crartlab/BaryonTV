@@ -482,6 +482,19 @@ dialog.optimizer::backdrop { background:#0002; backdrop-filter:none }
 .optimizer .optClose { margin-left:auto; padding:6px }
 .optimizer .optBody { padding:var(--opt-gap); flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; display:flex; flex-direction:column }
 .optimizer .optBody > * { flex:none }
+.optimizer .optHistory {
+ display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:9px;
+ padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--ui-edge);
+}
+.optimizer .optHistory label { display:flex; align-items:center; gap:5px; font-weight:600; white-space:nowrap }
+.optimizer .optHistory span { padding:1px 6px; border-radius:6px; background:#1b2b42; color:#aaceff; font-size:12px; font-variant-numeric:tabular-nums }
+.optimizer .optHistory select {
+ width:100%; min-width:0; height:34px; border:1px solid #364052; border-radius:9px; padding:0 7px;
+ background:#1a202a; color:#e4edff; font:inherit; text-overflow:ellipsis; cursor:pointer;
+}
+.optimizer .optHistory select:focus-visible { outline:2px solid var(--ui-accent) }
+.optimizer .optNew { white-space:nowrap; border:1px solid #44618c; background:#17263b; color:#c2ddff }
+.optimizer .optNotice { margin-top:10px; color:#ebc38d; font-size:12px }
 .optimizer .optRateHead { margin-bottom:8px }
 .optimizer .optRateHead span, .optimizer .optUsage, .optimizer .optFine, .optimizer .optActions span { color:#9daabe; font-size:12px }
 .optimizer .optRates { display:grid; gap:6px; font-variant-numeric:tabular-nums }
@@ -503,9 +516,30 @@ dialog.optimizer::backdrop { background:#0002; backdrop-filter:none }
 .optimizer .optQuote summary span { margin-left:10px; color:#aab8cc; font-size:12px }
 .optimizer .optQuote div { margin-top:8px; color:#c3cfe1; white-space:pre-wrap; overflow-wrap:anywhere; max-height:32dvh; overflow:auto; user-select:text }
 .optimizer .optIntro { margin:24px 0; font-size:15px }
+.optimizer .optVideo { margin:12px 0 0; font-size:13px }
+.optimizer .optPickBar {
+ position:sticky; top:calc(-1 * var(--opt-gap)); z-index:1; display:flex; align-items:center; gap:6px;
+ padding:10px 0 6px; background:#101217;
+}
+.optimizer .optPickBar b { font-size:14px }
+.optimizer .optPickBar span { color:#a4caff; font-size:12px; font-variant-numeric:tabular-nums }
+.optimizer .optPickBar button { font-size:12px; padding:4px 9px; color:#b8c9e0; border:1px solid #364052 }
+.optimizer .optPickBar .optAll { margin-left:auto; background:#172941; color:#b8d8ff; border-color:#405f89 }
+.optimizer .optGuide { font-size:12px; color:#9faec2; line-height:18px; min-height:36px }
+.optimizer .optGroup { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin:9px 0 13px }
+.optimizer .optGroup strong { grid-column:1/-1; color:#b3c2d8; font-size:12px; font-weight:600 }
+.optimizer .optGroup button {
+ padding:7px 0; border:1px solid #364052; color:#cfdaec; background:#191e27;
+ font-size:clamp(12px,.8vw,13px); white-space:nowrap; border-radius:8px;
+}
+.optimizer .optGroup button[aria-pressed=true] { color:#e4f1ff; background:#1a365c; border-color:#568acf }
+.optimizer .optGroup button[aria-pressed=true]:hover:enabled { color:#fff; background:#244976 }
+@media(max-width:364px) {
+ .optimizer .optGroup { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
 .optimizer .optHints { display:flex; flex-wrap:wrap; gap:8px; margin-top:13px }
 .optimizer .optHints button,.optimizer .optAgain { border:1px solid #364052; color:#c4d4ee; background:#191e27 }
-.optimizer .optMessage { align-self:flex-end; margin:16px 0; padding:9px 14px; border-radius:14px 14px 3px 14px; background:#1d3e70; max-width:92%; white-space:pre-wrap; overflow-wrap:anywhere }
+.optimizer .optMessage { max-height:20dvh; overflow:auto; user-select:text; align-self:flex-end; margin:16px 0; padding:9px 14px; border-radius:14px 14px 3px 14px; background:#1d3e70; max-width:92%; white-space:pre-wrap; overflow-wrap:anywhere }
 .optimizer .optStatus { color:#b5d4ff }
 .optimizer .optReply { flex:1; min-height:230px; display:flex; flex-direction:column; gap:7px }
 .optimizer textarea { color:#ebf0fa; background:#0a0d12; line-height:1.7; resize:none; border:1px solid #394150; border-radius:11px; padding:12px; user-select:text }
