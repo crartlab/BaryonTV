@@ -1,4 +1,5 @@
 import {V9,mjLines,mjEstimate,mjName} from './mj-lines.js';
+import {klingIssue,klingImageIssue,chooseKlingLine,klingJ} from './kling.js';
 import {klingFramePrompt,klingPairPrompt,defaultFramePrompt,composeVideoPrompt} from './cinema-skills.js';
 import {compared,evaVideo,videoQuote,videoIssue} from './video-rates.js';
 import {museIssue} from './muse.js';
@@ -38,7 +39,7 @@ export const evaEditor={
   if(compared.includes(route)||evaVideo.includes(route))return ((route==='eva-happywan'||route==='eva-magi')?select('audio','同步声音',{true:'生成声音',false:'静音'},String(v.audio??true)):'')+'<p class="videoPrice" aria-live="polite"></p>';
   if(route==='muse')return '<p class="museInfo" aria-live="polite"></p>';
   if(route==='kling')return select('audio','同步声音',{true:'生成声音',false:'静音'},String(v.audio??true))+
-    '<p class="klingInfo" aria-live="polite"></p>';
+    '<p class="klingInfo" aria-live="polite"></p><button type="button" class="action klingConvert" hidden></button>';
   if(route==='midjourney'){
    const ref=v.sref||'',image=ref.startsWith('image:'),custom=ref&&!image&&ref!=='off';
    const choices={'':'跟随画布',custom:'输入风格码或链接',off:'本节点关闭'};
@@ -60,10 +61,7 @@ export const evaEditor={
  },
  normalize(cfg,route){
   if(cfg.route==='eva-happywan'||cfg.route==='eva-magi')cfg.audio=cfg.audio==='true';
-  if(cfg.route==='kling'){
-   if(!route.lines[cfg.model].audioControl)delete cfg.audio;
-   else cfg.audio=cfg.audio==='true';
-  }
+  if(cfg.route==='kling')cfg.audio=cfg.audio==='true';
   if(cfg.route==='midjourney'){
    const line=mjLines[cfg.model];
    if(!line)return;
@@ -160,37 +158,43 @@ export const evaEditor={
    btn.textContent='生成视频 ↗';
    if(first&&!written&&ready)help='留空时使用默认动作「'+(last?klingPairPrompt:klingFramePrompt)+'」';
   }else if(cfg.route==='kling'){
-   const line=state.catalog.kling.lines[cfg.model],pair=line.pair;
+   const line=state.catalog.kling.lines[cfg.model],info=form.querySelector('.klingInfo');
+   if(!line){
+    form.querySelector('.editorModel').textContent='Kling 4.5 · 请选择线路';
+    info.textContent=summary.textContent=chooseKlingLine;
+    btn.textContent='生成视频 ↗';
+    return false;
+   }
    form.querySelector('.editorModel').textContent='Kling '+line.label+' · EVA';
-   fields.audio.closest('label').hidden=!line.audioControl;
    const draft=cfg.resolution==='480p', label=draft?'样片':'正片';
    const first=edges.filter(e=>e.role==='firstFrame').length, last=edges.filter(e=>e.role==='lastFrame').length;
    const notes=edges.filter(e=>e.role==='prompt').map(e=>state.nodes.find(n=>n.id===e.source)?.text);
    const written=videoPromptBody([...notes,text.value].join('\n'));
-   const [min,max]=line.seconds??state.catalog.kling.seconds;
+   const [min,max]=state.catalog.kling.seconds;
    const durationOK=Number.isInteger(cfg.duration)&&cfg.duration>=min&&cfg.duration<=max;
    const rate=line.rates[cfg.resolution],cost=durationOK?'约 ¥'+(cfg.duration*rate/100).toFixed(2):'请选择 '+min+'–'+max+' 秒';
    const adaptive=Boolean(line.adaptiveFrames&&(first||last));
    // Keep the text ratio selected for when the last image is disconnected.
    fields.ratio.closest('label').hidden=adaptive;
-   const mode=(first&&last)?'首尾帧':last?'尾帧':first?'首帧':'文生视频';
-   const sound=adaptive?'画幅自适应':!line.audioControl?'声音由平台决定':cfg.audio?'有声':'静音';
-   summary.textContent=[cost,mode,cfg.resolution,cfg.duration+' 秒',sound].join(' · ');
-   const policy=line.standaloneLast?'特价 A 支持 3–45 秒，纯文字、单首帧、单尾帧或首尾帧。带图时画幅自适应，每帧限一张 JPEG 或 PNG，最大 30 MiB。':pair?'线路 L 支持文生视频，带图时需首尾两张不同图片。声音由平台决定。':'Preview 支持纯文字、单首帧或首尾两帧，第二张图作尾帧。';
-   form.querySelector('.klingInfo').textContent=policy+'¥'+(rate/100).toFixed(2)+'/秒，'+cost+'，以 EVA 账单为准。';
-   text.placeholder=line.standaloneLast?'描述镜头动作，或连接首帧、尾帧图片':pair?'描述从首帧到尾帧的动作、运镜与光线':'描述镜头动作，或只接一张首帧图';
-   btn.textContent=line.standaloneLast?'生成视频 ↗':'生成'+label+' ↗';
-   if(edges.some(e=>!['firstFrame','lastFrame','prompt'].includes(e.role)))help='请断开普通参考图、视频或音频，只保留首尾帧与便签。';
-   else if(first>1||last>1)help='首帧和尾帧各限一张图片。';
-   else if(pair&&first!==last)help=!first?'线路 L 还需一张首帧':'线路 L 还需一张不同的尾帧';
-   else if(pair&&first&&last&&edges.find(e=>e.role==='firstFrame').source===edges.find(e=>e.role==='lastFrame').source)help='线路 L 的首帧和尾帧请用不同图片';
-   else if(line.standaloneLast&&edges.some(e=>{
-    if(e.role==='prompt')return false;
-    const src=state.nodes.find(n=>n.id===e.source);
-    return src?.file&&(!/\.(png|jpe?g)$/i.test(src.file)||src.size>30*1024*1024);
-   }))help='线路 A 请使用每张不超过 30 MiB 的 JPEG 或 PNG 图片。';
-   else if(last&&!first&&!line.standaloneLast)help='请连接首帧，或把当前图片的输入用途改为首帧。';
-   else if(!written&&!first&&!last)help=line.standaloneLast?'输入提示词，或连接首帧或尾帧图片。':'输入提示词，或连接一张首帧图。';
+   const refs=edges.filter(e=>e.role==='image').length;
+   const mode=refs?'参考图 '+refs+'/'+line.referenceImages:(first&&last)?'首尾帧':last?'尾帧':first?'首帧':'文生视频';
+   summary.textContent=[cost,mode,cfg.resolution,cfg.duration+' 秒',adaptive&&'画幅自适应',cfg.audio?'有声':'静音'].filter(Boolean).join(' · ');
+   const guidance=first||last?(adaptive?'画幅跟随首帧。':'')+'改为参考图后可继续接图。':
+    '参考图 '+refs+'/'+line.referenceImages+'，按顺序用 @图片1、@图片2 引用。不能与首尾帧混用。';
+   const warning=refs>1&&(cfg.model!==klingJ||draft)?'开头可能出现短暂拼图。':'';
+   const billing=cfg.model===klingJ?'按请求时长':'按实际成片时长';
+   info.textContent=guidance+warning+billing+'计费，¥'+(rate/100).toFixed(2)+'/秒，'+cost+'，以 EVA 账单为准。';
+   text.placeholder='描述动作和运镜，用 @图片1、@图片2 指明每张参考图的用途';
+   btn.textContent='生成'+label+' ↗';
+   help=klingIssue(cfg.model,edges,true);
+   if(!help)for(const edge of edges){
+    if(edge.role==='prompt')continue;
+    const src=state.nodes.find(n=>n.id===edge.source);
+    help=klingImageIssue(cfg.model,src?.file,src?.size);
+    if(help)break;
+   }
+   if(!help&&!durationOK)help='请选择 4–45 秒整数时长';
+   if(!help&&!written&&!first)help=refs?'已接 '+refs+' 张参考图，请填写镜头提示词或连接文本节点。':'填写镜头提示词，可接入 1–9 张参考图。';
    ready=!help&&durationOK;
    if(help)summary.textContent=help;
    if(!written&&ready)help='留空时使用默认动作「'+defaultFramePrompt(cfg,edges.map(e=>e.role))+'」输入自己的描述即可替换。';

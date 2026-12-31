@@ -1,43 +1,32 @@
-// EVA Kling 4.5 Preview, Line L and promotional Line A. Only an explicit run uploads frames or creates a video.
+// Only an explicit run uploads images or creates a video.
+import {klingPreview as model,klingJ as lineJ,maxKlingImages,klingIssue,klingImageIssue,chooseKlingLine} from './public/kling.js';
 import {createHash} from 'node:crypto';
 import {open,stat} from 'node:fs/promises';
 import {Readable} from 'node:stream';
 import {extOf,types,storeMedia} from './media.mjs';
-import {klingLineA as lineA} from './public/cinema-skills.js';
-export {lineA};
+export {model,lineJ};
 import {videoPromptBody} from './public/video-prompt.js';
 import {evaFetch} from './eva-network.mjs';
 
-export const model='kling-4.5-preview';
-export const lineL='kling-4-5-second-line-l';
-// The generic /v1/videos examples mention reference_images. These Kling listings
-// set max_images=0. Only L requires two distinct frame URLs. Rates in fen/s.
+// Both routes accept ordered references or keyframes. Rates are in fen per second.
 export const lines={
-  [model]:{label:'4.5 Preview',pair:false,audioControl:true,rates:{'480p':27,'1080p':70}},
-  [lineL]:{label:'4.5 线路 L',pair:true,rates:{'480p':22,'1080p':64}},
-  [lineA]:{label:'4.5 特价 · 线路 A',pair:false,standaloneLast:true,adaptiveFrames:true,
-    seconds:[3,45],defaults:{duration:10,resolution:'1080p'},rates:{'480p':16,'1080p':54}}
+  [model]:{label:'4.5 Preview · 按秒',referenceImages:maxKlingImages,rates:{'480p':27,'1080p':70}},
+  [lineJ]:{label:'4.5 Preview · 线路 J',referenceImages:maxKlingImages,adaptiveFrames:true,rates:{'480p':16,'1080p':54}}
 };
-export const lineLRatios=['16:9','9:16'];
 export const videos='/v1/videos';
 export const origin='https://api.eveapis.com';
 const uploads='/v1/video/uploads';
 
 export function body(cfg,prompt){
   if(!videoPromptBody(prompt))throw Error('请写下镜头内容，或接入提示词便签');
-  const [min,max]=lines[cfg.model]?.seconds??[4,45];
-  if(!['480p','1080p'].includes(cfg.resolution)||!Number.isInteger(cfg.duration)||cfg.duration<min||cfg.duration>max)
-    throw Error('可灵支持 480p / 1080p 和 '+min+'–'+max+' 秒整数时长');
-  if(cfg.model===lineA){
-    if(!['16:9','9:16','4:3','3:4','1:1','21:9'].includes(cfg.ratio))throw Error('可灵线路 A 画幅无效');
-    return {model:lineA,prompt,seconds:cfg.duration,ratio:cfg.ratio,resolution:cfg.resolution};
-  }
-  if(cfg.model===lineL){
-    if(!lineLRatios.includes(cfg.ratio))throw Error('可灵线路 L 请选择 16:9 或 9:16');
-    return {model:lineL,prompt,seconds:cfg.duration,aspect_ratio:cfg.ratio,resolution:cfg.resolution};
-  }
-  if(cfg.model!==model||typeof cfg.audio!=='boolean')
-    throw Error('请检查 Kling 4.5 模型、画质和声音参数');
+  if(!Object.hasOwn(lines,cfg.model))throw Error(chooseKlingLine);
+  if(!['480p','1080p'].includes(cfg.resolution)||!Number.isInteger(cfg.duration)||cfg.duration<4||cfg.duration>45)
+    throw Error('可灵支持 480p / 1080p 和 4–45 秒整数时长');
+  if(!['16:9','9:16','4:3','3:4','1:1','21:9'].includes(cfg.ratio)||typeof cfg.audio!=='boolean')
+    throw Error('请检查可灵的画幅和声音参数');
+  if(cfg.model===lineJ)
+    return {model:lineJ,prompt,seconds:cfg.duration,aspect_ratio:cfg.ratio,resolution:cfg.resolution,generate_audio:cfg.audio};
+  if(Array.from(prompt).length>22000)throw Error('Preview 按秒提示词与摄影指导合计最多 22000 字符');
   return {model,prompt,duration:cfg.duration,ratio:cfg.ratio,resolution:cfg.resolution,
     ...(cfg.resolution==='480p'?{draft:true}:{}),generate_audio:cfg.audio};
 }
@@ -105,41 +94,25 @@ export async function upload(key,filename,request,active,label,kind='image'){
   }finally{await file.close();}
 }
 
-export function validatePair(refs,submit){
-  const first=refs.find(r=>r.role==='firstFrame')?.node,last=refs.find(r=>r.role==='lastFrame')?.node;
-  if(submit&&Boolean(first)!==Boolean(last))throw Error('可灵线路 L 必须接两张不同的图片，首帧和尾帧各一张');
-  if(first&&last&&(first===last||(first.id&&first.id===last.id)||(first.file&&first.file===last.file)))
-    throw Error('可灵线路 L 的首帧和尾帧须使用不同图片');
-}
-
-export function validateAFrame(file,size){
-  if(file&&!['jpg','jpeg','png'].includes(extOf(file)))throw Error('可灵线路 A 首帧和尾帧只支持 JPEG 或 PNG');
-  if(size>30*1024*1024)throw Error('可灵线路 A 每张图片不能超过 30 MiB');
-  if(size===0)throw Error('可灵线路 A 帧图片为空');
-}
-
 export async function addFrames(payload,key,refs,localFile,request,active){
-  if(payload.model===lineL)validatePair(refs,true);
-  const frames=new Map();
-  for(const {role,node} of refs){
-    if(!['firstFrame','lastFrame'].includes(role)||frames.has(role))throw Error('可灵只接受首帧和尾帧，各限一张');
-    frames.set(role,localFile(node));
+  const issue=klingIssue(payload.model,refs,true);
+  if(issue)throw Error(issue);
+  // Check the full set before sending any image. Upload in the user's connection order.
+  const files=refs.map(({node})=>localFile(node));
+  for(const file of files){
+    const info=await stat(file);
+    if(!info.isFile())throw Error('可灵图片不可读取');
+    const reason=klingImageIssue(payload.model,file,info.size);
+    if(reason)throw Error(reason);
   }
-  if(payload.model===lineA){
-    // Check both local files before disclosing either frame to the upload service.
-    for(const file of frames.values())validateAFrame(file,(await stat(file)).size);
-    if(frames.size)payload.ratio='adaptive';
-  }else if(frames.has('lastFrame')&&!frames.has('firstFrame'))throw Error('使用尾帧时请同时连接首帧');
-  for(const [role,filename] of frames){
-    try{
-      payload[role==='firstFrame'?'first_frame':'last_frame']=await upload(key,filename,request,active,role==='firstFrame'?'首帧':'尾帧');
-    }catch(error){
-      error.notSubmitted=true;
-      throw error;
-    }
+  if(refs.length&&lines[payload.model].adaptiveFrames&&refs[0].role!=='image')delete payload.aspect_ratio;
+  for(const [i,{role}] of refs.entries()){
+    active();
+    const label=role==='image'?'参考图 '+(i+1)+'/'+files.length:role==='firstFrame'?'首帧':'尾帧';
+    const url=await upload(key,files[i],request,active,label);
+    if(role==='image')(payload.reference_images??=[]).push(url);
+    else payload[role==='firstFrame'?'first_frame':'last_frame']=url;
   }
-  if(payload.model===lineL&&payload.first_frame&&payload.first_frame===payload.last_frame)
-    throw Error('EVA 返回了相同的首尾帧地址，请更换其中一张图片');
 }
 
 export function result(data,id){

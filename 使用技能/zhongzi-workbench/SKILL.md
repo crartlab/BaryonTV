@@ -45,12 +45,12 @@ description: 在本机重子工作台创建画布、导入影视素材、运行�
 - V2 允许 `firstFrame` 和可选 `lastFrame`，不可混入其他参考素材。多素材模式用 `image` 最多 20 张、`video` 和 `audio` 各最多 5 段。按各类型接入顺序写 @图片1、@视频1、@音频1。
 - 第一条 `muse-video-2` 支持 5–30 整秒、480p / 720p / 1080p，默认 480p。无首尾帧，素材合计最多 10 个，单文件上限 30 MB。仅获生成授权后运行，已有任务号只查进度和下载。
 
-### EVA 可灵 Kling 4.5 三条线路
+### EVA 可灵 Kling 4.5
 
-- 用 `create_generator` 创建未运行节点，`config={"route":"kling"}` 默认特价 A、480p、5 秒。要单独控制音频时选 Preview，`config={"route":"kling","model":"kling-4.5-preview","resolution":"480p","duration":5,"ratio":"16:9","audio":true}`。时长 4–45 秒，画幅支持 16:9、9:16、1:1、4:3、3:4、21:9。480p 为样片，1080p 为独立新生成的正片。
-- Preview 可只连一张图到 `firstFrame`，可选第二张图连 `lastFrame`。不要连普通参考图、视频或音频。首帧已接、正文和便签留空时自动补入默认轻微运动，也可直接写动作覆盖。文生视频须有正文或提示词便签。按实际画布预览核对。
-- [线路 L](https://www.eveapis.com/pricing/kling-4-5-second-line-l) 使用 `config.model="kling-4-5-second-line-l"`，可纯文字或接两张不同的图片，`firstFrame`、`lastFrame` 各一张。限定 16:9 或 9:16，4–45 秒，480p 或 1080p，省略 `audio`。三线都不接普通参考图（`max_images=0`），不得将角色图自动当尾帧。未经用户指定不要自动换线。
-- [特价线路 A](https://www.eveapis.com/pricing/kling-4.5-preview-A) 使用 `config.model="kling-4.5-preview-A"`。3–45 整秒，新建默认 5 秒、480p，可选 1080p。可文生、单首帧、单尾帧或首尾帧，单尾帧用 `lastFrame`。每帧一张 JPEG 或 PNG，每张不超过 30 MiB。带图自动适配画幅，省略 `audio` 和 `draft`。
+- 用 `create_generator` 创建未运行节点，`route="kling"`，新建默认线路 J、480p、5 秒、16:9。两线均可选 480p 或 1080p、4–45 整秒、六种画幅，`audio` 控制声音。
+- [Preview 按秒](https://www.eveapis.com/pricing/kling-4.5-preview) 用 `model="kling-4.5-preview"`，按实际成片秒数，480p ¥0.27/秒、1080p ¥0.70/秒。用 JPG 或 PNG，单张不超过 30 MB，宽高至少 300 像素，宽高比 2:5 至 5:2。
+- [Preview 线路 J](https://www.eveapis.com/pricing/kling-4.5-preview-J) 用 `model="kling-4.5-preview-J"`，按请求秒数，480p ¥0.16/秒、1080p ¥0.54/秒。带首帧时跟随首帧画幅。
+- 文生直接写提示词。多图模式依次接入 1–9 个 `image`，按顺序写明 @图片1、@图片2 等的用途。若固定开场，单接 `firstFrame`，可再接 `lastFrame`。多图与首尾帧互斥，不接参考视频或音频。旧 A、L 节点须先明确新线路，保留素材和原有输出。
 - 设置中检查 EVA 权限只读。仅在用户要求生成时运行，图片届时经 EVA 分片上传。沿用同一次提交的 run key，已取得任务编号时只查进度和结果。[官方文档](https://www.eveapis.com/docs/published/kling-4-5-preview-video-api)
 
 ### EVA Nano Banana 3

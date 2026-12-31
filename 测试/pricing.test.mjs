@@ -15,8 +15,8 @@ const quote=(route,resolution,duration,roles=[],keys=both,seconds=0)=>videoQuote
 
 test('新节点优先低价线，旧节点、主动指定的画质和声音控制不被替换',()=>{
  const k=make('kling');
- assert.deepEqual([k.model,k.duration,k.resolution],['kling-4.5-preview-A',5,'480p']);
- assert.equal(make('kling',{audio:false}).model,'kling-4.5-preview');
+ assert.deepEqual([k.model,k.duration,k.resolution],['kling-4.5-preview-J',5,'480p']);
+ assert.equal(make('kling',{audio:false}).model,'kling-4.5-preview-J');
  assert.equal(config({route:'kling'}).model,'kling-4.5-preview');
  assert.equal(make('banana').resolution,'4K');
  assert.equal(make('midjourney').model,V9);

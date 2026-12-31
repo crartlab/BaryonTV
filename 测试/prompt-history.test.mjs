@@ -15,7 +15,7 @@ function setup(db,complete){
   INSERT OR IGNORE INTO nodes VALUES('video','canvas'),('note','canvas'),('other','elsewhere');`);
  return promptHistory(db,complete,claudeModels[0].id);
 }
-test('优化历史在进程重启后按节点恢复，每次独立发送，默认 Opus，可选 Sonnet',async t=>{
+test('优化历史在进程重启后按节点恢复，新优化独立发送，默认 Opus，可选 Sonnet',async t=>{
  const folder=mkdtempSync(join(tmpdir(),'prompt-test-')),file=join(folder,'canvas.sqlite');
  let db=new DatabaseSync(file);
  t.after(()=>{db.close();rmSync(folder,{recursive:true,force:true});});
@@ -121,4 +121,72 @@ test('全选只提交一次 Opus，保留 2000 字自定义要求，记录还原
  assert.doesNotMatch(calls.at(-1).system,/叙事需要取舍/);
  assert.equal(store.open(owner).record.shots,undefined);
  assert.deepEqual(store.open({...owner,id:result.id}).record.shots,shots);
+});
+
+test('继续优化按所选稿件还原多轮对话、手改文字和镜头要求，重开后能从旧稿分开修改',async t=>{
+ const folder=mkdtempSync(join(tmpdir(),'prompt-continue-')),file=join(folder,'canvas.sqlite');
+ let db=new DatabaseSync(file);
+ t.after(()=>{db.close();rmSync(folder,{recursive:true,force:true});});
+ const calls=[];
+ const complete=async (request,history)=>{
+  calls.push(claudeRequest(request,history));
+  return {text:'第'+calls.length+'稿'};
+ };
+ const store=setup(db,complete);
+ const shots={ids,duration:45,muted:true};
+ const a=await store.send({...sample,shots});
+ const b=await store.send({...sample,parentId:a.id,instruction:'保留停顿',text:'第一稿手改版',model:claudeModels[1].id});
+ assert.equal(b.round,2);
+ assert.equal(calls[1].model,claudeModels[1].id);
+ db.close();db=new DatabaseSync(file);
+ const reopened=setup(db,complete);
+ assert.equal(reopened.open(owner).record.parentId,a.id);
+ assert.equal(reopened.open(owner).record.round,2);
+ const next={...owner,target:'video',instruction:'只改结尾',parentId:b.id};
+ const c=await reopened.send(next);
+ assert.equal(c.original,b.text);
+ assert.equal(c.round,3);
+ const {system,messages}=calls[2];
+ assert.match(system,/连续改稿/);
+ assert.deepEqual(messages.map(m=>m.role),['user','assistant','user','assistant','user']);
+ assert.deepEqual(JSON.parse(messages[0].content),{original:sample.text,revision:sample.instruction,directions:directionGuidance('video',shots)});
+ assert.equal(messages[1].content,a.text);
+ assert.deepEqual(JSON.parse(messages[2].content),{editedDraft:'第一稿手改版',revision:'保留停顿'});
+ assert.equal(messages[3].content,b.text);
+ assert.deepEqual(JSON.parse(messages[4].content),{revision:'只改结尾'});
+ const branch=await reopened.send({...next,parentId:a.id,instruction:'换成夜景'});
+ assert.equal(branch.round,2);
+ assert.deepEqual(branch.records.map(r=>r.round),[2,3,2,1]);
+ assert.deepEqual(calls[3].messages.slice(0,2),messages.slice(0,2));
+ assert.equal(calls[3].messages.length,3);
+ assert.deepEqual(JSON.parse(calls[3].messages[2].content),{revision:'换成夜景'});
+ const fresh=await reopened.send({...sample,history:messages});
+ assert.equal(fresh.round,1);
+ assert.equal(fresh.parentId,null);
+ assert.deepEqual(calls[4],claudeRequest(sample));
+});
+
+test('旧版记录仍可继续，不能把其他节点、画布或类型的记录拼入请求',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ db.exec(`CREATE TABLE prompt_optimizations(id INTEGER PRIMARY KEY,node TEXT,created INTEGER,model TEXT,
+  target TEXT,original TEXT,instruction TEXT,shots TEXT,reply TEXT,usage TEXT);
+  INSERT INTO prompt_optimizations VALUES(1,'video',100,'claude-opus-5-6','video','旧原文','旧要求',NULL,'旧稿','{}'),
+  (2,'video',101,'claude-opus-5-6','video','另一原文','另一要求',NULL,'另一稿','{}');`);
+ let calls=0;
+ const store=setup(db,async (request,history)=>{
+  calls++;
+  assert.deepEqual(history.map(t=>t.text),['旧稿']);
+  return {text:'续稿'};
+ });
+ assert.deepEqual(store.open(owner).records.map(r=>r.round),[1,1]);
+ for(const invalid of [{node:'note'},{board:'elsewhere'},{target:'image'},{parentId:-1},{parentId:42},{parentId:'1'},{node:undefined,board:undefined}]){
+  await assert.rejects(store.send({...sample,parentId:1,...invalid}),/找不到/);
+ }
+ assert.equal(calls,0);
+ const result=await store.send({...sample,parentId:1,text:undefined});
+ assert.equal(result.original,'旧稿');
+ assert.equal(result.parentId,1);
+ assert.equal(calls,1);
+ assert.equal(store.open({...owner,id:1}).record.text,'旧稿');
+ assert.equal(store.open({...owner,id:2}).record.text,'另一稿');
 });

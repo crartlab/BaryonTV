@@ -173,10 +173,10 @@ function nodeHTML(n,visual){
   const stitch=cfg.route==='stitch';
   const klingLine=cfg.route==='kling'&&state.catalog.kling?.lines?.[cfg.model];
   const adaptiveFrames=klingLine?.adaptiveFrames&&n.inputs.some(e=>e.role==='firstFrame'||e.role==='lastFrame');
-  const excerpt=klingLine?.pair&&(n.inputs.some(e=>e.role==='firstFrame')!==n.inputs.some(e=>e.role==='lastFrame'))?'接入两张不同图片，分别作首帧和尾帧':stitch?(n.inputs.length<2?'接入两张或更多图片':stitchLabel(cfg)):(cfg.route==='kling'||cfg.route==='eva-magi'||(cfg.route==='muse'&&state.catalog.muse.lines[cfg.model]?.frames))&&!videoPromptBody(n.text)?
-   (n.inputs.some(e=>e.role==='prompt')?'使用已连接的提示词便签':n.inputs.some(e=>e.role==='lastFrame')?(klingLine?.standaloneLast&&!n.inputs.some(e=>e.role==='firstFrame')?'自然收束到尾帧':'由首帧自然过渡到尾帧'):n.inputs.some(e=>e.role==='firstFrame')?'按首帧自然运动':klingLine?.standaloneLast?'填写提示词，或接入首帧或尾帧图片':'填写提示词，或接入首帧图片'):
+  const excerpt=stitch?(n.inputs.length<2?'接入两张或更多图片':stitchLabel(cfg)):(cfg.route==='kling'||cfg.route==='eva-magi'||(cfg.route==='muse'&&state.catalog.muse.lines[cfg.model]?.frames))&&!videoPromptBody(n.text)?
+   (n.inputs.some(e=>e.role==='prompt')?'使用已连接的提示词便签':n.inputs.some(e=>e.role==='lastFrame')?(cfg.route==='kling'&&!n.inputs.some(e=>e.role==='firstFrame')?'请补充首帧或调整图片用途':'由首帧自然过渡到尾帧'):n.inputs.some(e=>e.role==='firstFrame')?'按首帧自然运动':klingLine?.referenceImages?'填写镜头提示词，可接入 1–9 张参考图':'填写提示词，或接入首帧图片'):
    cfg.route==='suno-separate'?'连接歌曲，分别输出人声与伴奏':action?'沿用所接图片的原任务参数':state.catalog[cfg.route]?.kind==='video'?videoPromptBody(n.text):n.text;
-  const model=cfg.model==='auto'||['eva-happywan','eva-magi','eva-banana'].includes(cfg.route)?state.catalog[cfg.route].label:cfg.route==='muse'?(state.catalog.muse.lines[cfg.model]?.label??cfg.model)+' · EVA':cfg.route==='kling'?'Kling '+(klingLine?.label??'4.5 Preview')+' · EVA':cfg.route==='midjourney'?(mjName(cfg)+(action?' · 续作':'')):cfg.route.startsWith('suno')?'Suno v6':cfg.route==='banana-upscale'?state.catalog[cfg.route].label:cfg.model==='wan-3.0'?'Wan 3.0':cfg.model;
+  const model=cfg.model==='auto'||['eva-happywan','eva-magi','eva-banana'].includes(cfg.route)?state.catalog[cfg.route].label:cfg.route==='muse'?(state.catalog.muse.lines[cfg.model]?.label??cfg.model)+' · EVA':cfg.route==='kling'?'Kling '+(klingLine?.label??'4.5 · 请选择线路')+' · EVA':cfg.route==='midjourney'?(mjName(cfg)+(action?' · 续作':'')):cfg.route.startsWith('suno')?'Suno v6':cfg.route==='banana-upscale'?state.catalog[cfg.route].label:cfg.model==='wan-3.0'?'Wan 3.0':cfg.model;
   content='<div class="recipeBody"><div class="recipeOverview">'+frame+'<div class="recipeCopy"><div class="recipeModel">'+icon(stitch?'stitch':'spark')+'<strong>'+safe(model)+'</strong></div><p>'+safe(excerpt||'填写提示词，或连接文本节点')+'</p></div></div><div class="recipeStrip"><span class="recipeInputs">'+n.inputs.length+' 条输入</span><button type="button" data-mode="prompt">'+(stitch?'拼图':'提示词')+'</button><button type="button" data-mode="params">'+(stitch?'输入顺序':'参数')+'</button><small>'+safe(stitch?((cfg.ratio==='auto'?'直拼':cfg.ratio||'16:9')+' · PNG'):[cfg.route==='midjourney'&&!action&&cfg.speed,adaptiveFrames||cfg.ratio==='adaptive'?'自适应':cfg.ratio,cfg.resolution,cfg.duration===-1?'跟随原片':cfg.duration&&cfg.duration+' 秒'].filter(Boolean).join(' · '))+'</small></div></div>';
  }else if(n.kind==='note'&&!pending&&n.status!=='failed'){
   content='<p class="noteCopy">'+safe(n.text||'双击编辑文本')+'</p>'+
@@ -1143,12 +1143,17 @@ async function finishWire(target,laneId){
   catch(err){toast(err.message);}return;
  }
  if(target.kind!=='generator')return;
- const roles=inputRoles(src,state.catalog[target.config.route],state.catalog);
- if(!roles.length)return toast('当前模型不支持这种输入。可在节点设置中切换接口。');
  const route=state.catalog[target.config.route];
- const role=route.framesOnly||route.exclusiveFrames?availableRoles(src,route,state.catalog,target.inputs)[0]:roles[0];
+ if(route.klingReferences&&!route.models.includes(target.config.model))return toast('请在参数中先为旧节点选择可灵线路');
+ const roles=inputRoles(src,route,state.catalog);
+ if(!roles.length)return toast('当前模型不支持这种输入。可在节点设置中切换接口。');
+ const role=route.exclusiveFrames?availableRoles(src,route,state.catalog,target.inputs)[0]:roles[0];
+ if(!role&&route.klingReferences){
+  if(target.inputs.some(e=>e.source===src.id))return toast('这项输入已经接入');
+  return toast(target.inputs.some(e=>e.role==='image')?'可灵最多接入 9 张参考图':'已指定首尾帧，可在参数中改为多图参考');
+ }
  if(!role&&route.exclusiveFrames)return toast('请检查输入用途，首尾帧各限一张且不能混用其他参考素材');
- if(!role)return toast(route.framesOnly&&src.kind!=='note'?'首尾帧已接满，请在参数中更换图片':'这项输入已经接入');
+ if(!role)return toast('这项输入已经接入');
  if(target.inputs.some(e=>e.source===src.id&&e.role===role))return toast('这项输入已经接入');
  try{
    await mutate(()=>request('/api/generators/'+target.id+'/inputs','POST',{source:src.id,role,version:target.version}));

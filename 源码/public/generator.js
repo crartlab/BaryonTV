@@ -17,7 +17,11 @@ export function inputRoles(node,route,catalog){
  return options;
 }
 export function availableRoles(node,route,catalog,edges){
- const frames=route.framesOnly||(route.exclusiveFrames&&route.frames&&edges.some(e=>['firstFrame','lastFrame'].includes(e.role)));
+ const frames=route.exclusiveFrames&&route.frames&&edges.some(e=>['firstFrame','lastFrame'].includes(e.role));
+ if(route.klingReferences&&sourceKind(node,catalog)==='image'){
+  if(edges.some(e=>e.source===node.id))return [];
+  if(!frames)return edges.filter(e=>e.role==='image').length<route.image?['image']:[];
+ }
  return inputRoles(node,route,catalog).filter(role=>
   (!frames||role==='prompt'||role==='firstFrame'||role==='lastFrame')&&
   !edges.some(e=>e.role===role&&(e.source===node.id||(frames&&role!=='prompt'))));
@@ -83,6 +87,17 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  function renderInputs(){
   const c=kindFor(), boardNodes=state.nodes;
   const route=form.elements.route.value==='muse'?{...c,frames:c.lines[form.elements.model.value].frames}:c;
+  const convert=q('.klingConvert');
+  if(convert){
+   const images=edges.filter(e=>['image','firstFrame','lastFrame'].includes(e.role));
+   const frames=images.some(e=>e.role!=='image');
+   convert.hidden=!route.klingReferences||!images.length||images.length>(frames?route.image:2);
+   convert.textContent=frames?'全部改为参考图':images.length===1?'改为首帧':'按顺序改为首尾帧';
+   convert.onclick=()=>{
+    images.forEach((edge,i)=>{edge.role=frames?'image':i?'lastFrame':'firstFrame';});
+    renderInputs();
+   };
+  }
   q('.connections').innerHTML=edges.map((e,i)=>{
     const src=boardNodes.find(n=>n.id===e.source);
     const valid=src?inputRoles(src,route,state.catalog):[];
@@ -196,7 +211,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
    counts[edge.role]=(counts[edge.role]||0)+1;
    const name=(ref?ref+counts[edge.role]:roles[edge.role])+' · '+src.title;
    const thumb=src.file&&['image','video'].includes(src.kind)?'<img alt="" decoding="async" src="'+smallPreview(src)+'">':'';
-   return '<span class="referenceChip" title="'+safe(name)+'">'+thumb+'<span>'+safe(kindFor().framesOnly||kindFor().exclusiveFrames?name:src.title)+'</span></span>';
+   return '<span class="referenceChip" title="'+safe(name)+'">'+thumb+'<span>'+safe(kindFor().exclusiveFrames?name:src.title)+'</span></span>';
   }).join('');
   if(strip.innerHTML!==html)strip.innerHTML=html;
   strip.hidden=!html;
@@ -259,8 +274,8 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   q('.modelCaption').textContent=c.lines?'线路':'模型';
   const mj=form.elements.route.value==='midjourney';
   const muse=form.elements.route.value==='muse';
-  const legacy=mj&&!c.models.includes(v.model);
-  const models=(legacy?'<option selected disabled value="">旧节点 · 请选择线路</option>':'')+c.models.map(id=>'<option '+(id===v.model?'selected':'')+' value="'+safe(id)+'">'+safe(c.lines?.[id]?.label??(id==='auto'?'自动比价 · GRS AI / EVA':id))+'</option>').join('');
+  const legacy=(mj||c.klingReferences)&&!c.models.includes(v.model);
+  const models=(legacy?'<option selected disabled hidden value="">旧节点 · 请选择线路</option>':'')+c.models.map(id=>'<option '+(id===v.model?'selected':'')+' value="'+safe(id)+'">'+safe(c.lines?.[id]?.label??(id==='auto'?'自动比价 · GRS AI / EVA':id))+'</option>').join('');
   q('.modelField').innerHTML=c.custom?'<input required name="model" maxlength="120" value="'+safe(v.model||c.models[0])+'">':'<select name="model">'+models+'</select>';
   const fields=[];
   if(c.ratios)fields.push('<label>画幅<select name="ratio">'+options(c.modelRatios?.[v.model??c.models[0]]??c.ratios,v.ratio)+'</select></label>');
@@ -276,16 +291,16 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   if(c.provider==='eva'||c.provider==='compare')fields.push(evaEditor.fields(form.elements.route.value,v,safe,state));
   if(c.provider==='minimax-music')fields.push(musicEditor.fields(v,safe));
   q('.parameters').innerHTML=fields.join('');q('.parameters').hidden=!fields.join('');
-  if(c.modelRatios)form.elements.model.onchange=()=>{
-   const field=form.elements.ratio, ratios=c.modelRatios[form.elements.model.value]??c.ratios;
-   if(c.framesOnly&&c.seconds){
+  if(c.klingReferences)form.elements.model.onchange=()=>{
     const duration=form.elements.duration;
-    const [min,max]=c.lines[form.elements.model.value].seconds??c.seconds;
-    duration.min=min;duration.max=max;
+    const [min]=c.seconds;
     if(duration.value&&Number(duration.value)<min){
      duration.value=min;toast('所选线路最短 '+min+' 秒，已调整时长');
     }
-   }
+    renderInputs();
+  };
+  else if(c.modelRatios)form.elements.model.onchange=()=>{
+   const field=form.elements.ratio, ratios=c.modelRatios[form.elements.model.value]??c.ratios;
    if(muse){
     const {resolution,model,duration}=form.elements,line=c.lines[model.value];
     if(!ratios.includes(field.value))toast('本线路不支持原画幅，已选 16:9');
@@ -302,7 +317,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
     if(!ratios.includes(field.value))toast('本线路不支持原画幅，已选 16:9');
     if(!line.resolutions.includes(resolution.value))toast('本线路不支持原分辨率，已选 1K');
     resolution.innerHTML=options(line.resolutions,resolution.value);
-   }else if(c.lines&&!ratios.includes(field.value))toast('线路 L 仅支持横版或竖版，已选 16:9');
+   }
    field.innerHTML=options(ratios,field.value);
    summary();
   };
@@ -349,7 +364,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
    if(base.config.route==='stitch'&&equal(stitchOptions(base.config),stitch))return {title,text,config:base.config,inputs:edges};
    Object.assign(config,stitch);
   }
-  if(config.route==='midjourney'&&!config.model)return {title,text,config:base.config,inputs:edges};
+  if((config.route==='midjourney'||config.route==='kling')&&!config.model)return {title,text,config:base.config,inputs:edges};
   if(kindFor().provider==='eva')evaEditor.normalize(config,kindFor());
   if(config.route==='happywan'){
    config.audio=config.audio==='true';
@@ -402,7 +417,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   q('.runRecipe').disabled=!configured||busy||conflict||Boolean(route.singleImage&&(!imageUpscale||edges.length!==1||edges[0].role!=='image'));
   optimize.hidden=q('.editorPrompt').hidden||!optimizationContext(cfg);
   optimize.disabled=busy||conflict;
-  q('.saveRecipe').disabled=busy||conflict||(cfg.route==='midjourney'&&!form.elements.model.value);
+  q('.saveRecipe').disabled=busy||conflict||(['midjourney','kling'].includes(cfg.route)&&!form.elements.model.value);
   renderDirection();
  }
  const tabScroll={prompt:0,settings:0};
@@ -470,6 +485,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  form.onsubmit=async event=>{
   event.preventDefault();
   if(busy||conflict)return;
+  if(form.elements.route.value==='kling'&&!form.elements.model.value){showSettings(true);toast('请先选择可灵线路');return;}
   if(form.elements.route.value==='midjourney'&&!form.elements.model.value){showSettings(true);toast('请先选择 MJ 线路');return;}
   if(!form.checkValidity()){showSettings(true);form.reportValidity();return;}
   const run=event.submitter?.value==='run',local=values(),changes={};

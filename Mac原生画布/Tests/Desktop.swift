@@ -208,57 +208,58 @@ func verifyWorkspace(_ app: DesktopWorkspace) {
                     for(let i=0; i<80 && !q('#nodeComposer .klingInfo'); i++) await wait();
                     const f=q('#nodeComposer form'), v=f.elements, submit=f.querySelector('.runRecipe');
                     f.querySelector('.settingsMode').click();
-                    if(v.resolution.value!=='480p'||v.duration.value!=='5'||v.audio.value!=='true'||!submit.disabled) return false;
-                    f.querySelector('.addInput').click();
-                    if(f.querySelector('.connections select')?.value!=='firstFrame'||submit.disabled) return false;
-                    if(!f.querySelector('.boardPromptRule').textContent.includes('轻微')) return false;
+                    const preview='kling-4.5-preview', j='kling-4.5-preview-J';
                     const changeLine=id=>{v.model.value=id;v.model.dispatchEvent(new Event('change',{bubbles:true}));};
-                    if(v.model.options.length!==3||v.model.value!=='kling-4.5-preview-A'||v.resolution.value!=='480p'||v.duration.value!=='5')return false;
-                    changeLine('kling-4.5-preview-A');
-                    const role=value=>{const el=f.querySelector('.connections select');el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));};
-                    role('lastFrame');
-                    v.duration.value='3';v.duration.dispatchEvent(new Event('input',{bubbles:true}));
-                    if(submit.disabled||v.duration.min!=='3'||!v.ratio.closest('label').hidden||!v.audio.closest('label').hidden||
-                       !f.querySelector('.editorSummary').textContent.includes('尾帧')||
-                       !f.querySelector('.klingInfo').textContent.includes('0.48'))return false;
-                    changeLine('kling-4.5-preview');
-                    if(!submit.disabled||v.duration.min!=='4'||v.duration.value!=='4'||v.ratio.closest('label').hidden)return false;
-                    role('firstFrame');v.duration.value='5';
+                    const role=()=>f.querySelector('.connections select')?.value;
+                    const info=part=>f.querySelector('.klingInfo').textContent.includes(part);
+                    const convert=f.querySelector('.klingConvert');
+                    if([...v.model.options].map(o=>o.value).join(',')!==[preview,j].join(',')||v.model.value!==j)return false;
+                    if(v.resolution.value!=='480p'||v.duration.value!=='5'||v.duration.min!=='4'||v.duration.max!=='45'||v.audio.value!=='true'||!submit.disabled)return false;
+                    const firstSource=f.querySelector('.source');
+                    firstSource.value=[...firstSource.options].find(o=>!o.textContent.includes('end')).value;
+                    f.querySelector('.addInput').click();
+                    if(role()!=='image'||!submit.disabled||!info('1/9')||!info('0.80')||convert.hidden)return false;
+                    const edit=value=>{v.text.value=value;v.text.dispatchEvent(new Event('input',{bubbles:true}));};
+                    const initial=v.text.value;
+                    edit(initial+'\\n@图片1 远景');
+                    if(submit.disabled)return false;
+                    if(!f.querySelector('.boardPromptRule').textContent.includes('轻微'))return false;
+                    edit(initial);
+                    convert.click();
+                    if(role()!=='firstFrame'||submit.disabled||!v.ratio.closest('label').hidden||v.audio.closest('label').hidden)return false;
                     v.audio.value='false';
-                    changeLine('kling-4-5-second-line-l');
-                    if(!submit.disabled||v.ratio.options.length!==2||!v.audio.closest('label').hidden||
-                       !f.querySelector('.editorSummary').textContent.includes('尾帧')||
-                       !f.querySelector('.klingInfo').textContent.includes('1.10'))return false;
-                    changeLine('kling-4.5-preview');
-                    if(submit.disabled||v.ratio.options.length!==6||v.audio.closest('label').hidden||v.audio.value!=='false')return false;
+                    changeLine(preview);
+                    if(role()!=='firstFrame'||submit.disabled||v.ratio.options.length!==6||v.ratio.closest('label').hidden||v.audio.value!=='false')return false;
+                    convert.click();
+                    if(role()!=='image'||!submit.disabled||!info('1/9')||!info('1.35'))return false;
+                    convert.click();
                     v.resolution.value='1080p';v.duration.value='7';
                     v.duration.dispatchEvent(new Event('input',{bubbles:true}));
-                    if(!submit.textContent.includes('正片')||!f.querySelector('.klingInfo').textContent.includes('4.90')) return false;
+                    if(submit.disabled||!submit.textContent.includes('正片')||!info('4.90'))return false;
                     const pair=Boolean(\(env["CANVAS_TEST_KLING_PAIR"]=="1" ? "true":"false"));
                     if(pair){
-                        changeLine('kling-4-5-second-line-l');
+                        changeLine(j);
                         const source=f.querySelector('.source');
                         source.value=[...source.options].find(o=>o.textContent.includes('end')).value;
                         f.querySelector('.addInput').click();
-                        if(submit.disabled||!f.querySelector('.klingInfo').textContent.includes('4.48'))return false;
+                        if(submit.disabled||!info('3.78')||!v.ratio.closest('label').hidden)return false;
+                        convert.click();
+                        if(!info('2/9')||!submit.disabled)return false;
+                        convert.click();
+                        if(submit.disabled)return false;
                     }
                     f.querySelector('.saveRecipe').click();
                     for(let i=0;i<60;i++){
-                        const state=await fetch('/api/state',{cache:'no-store'}).then(r=>r.json());
+                        const state=await fetch('/api/state'+location.search,{cache:'no-store'}).then(r=>r.json());
                         const g=state.nodes.find(n=>n.config?.route==='kling');
-                        if(pair){
-                            if(g?.config.model==='kling-4-5-second-line-l'&&g.config.audio===undefined&&
-                               g.inputs.map(e=>e.role).join(',')==='firstFrame,lastFrame'&&!state.nodes.some(n=>n.kind==='video'))return true;
-                            await wait();continue;
-                        }
-                        if(g?.config.audio===false&&g.config.resolution==='1080p'&&g.config.duration===7&&
-                            g.inputs[0]?.role==='firstFrame'&&!state.nodes.some(n=>n.kind==='video'))return true;
+                        if(g?.config.model===(pair?j:preview)&&g.config.audio===false&&g.config.resolution==='1080p'&&g.config.duration===7&&
+                           g.inputs.map(e=>e.role).join(',')===(pair?'firstFrame,lastFrame':'firstFrame')&&!state.nodes.some(n=>n.kind==='video'))return true;
                         await wait();
                     }
                     return false;
                     """)
-                guard passed as? Bool == true else { throw NSError(domain:"可灵单首帧参数",code:5) }
-                print("通过：Mac 可灵三线路切换、A 独立尾帧与画幅、缺帧拦截、样片与正片费用、参数回存，未提交生成");exit(0)
+                guard passed as? Bool == true else { throw NSError(domain:"可灵多图与首尾帧参数",code:5) }
+                print("通过：Mac 可灵双线路切换、多图与首尾帧转换、样片与正片费用、参数回存，未提交生成");exit(0)
             }
             if env["CANVAS_TEST_STITCH"] == "1" {
                 guard let port = env["CANVAS_TEST_PORT"], port != "47831" else { exit(8) }

@@ -143,6 +143,7 @@
     "timeline-preview.js",
     "board-presence.js",
     "desk-audio.js",
+    "kling.js",
     "cinema-skills.js"
   ]
 }

@@ -109,13 +109,11 @@ function cameraCue(id, body, cfg, roles) {
 // Both the local API and the editor call this after resolving the connected notes.
 export const klingFramePrompt = '沿用首帧的构图、主体外观和光线，保持机位稳定，让画面中的细节自然、轻微地运动。';
 export const klingPairPrompt = '从首帧的构图与姿态起镜，保持主体身份和光线连续，平稳自然地过渡至尾帧的构图与姿态。';
-export const klingLineA = 'kling-4.5-preview-A';
-export const klingLastPrompt = '从尾帧前的自然动作起镜，保持主体、环境与光线连续，平稳收束到尾帧的构图和姿态。';
 export function defaultFramePrompt(cfg, roles) {
   if (!['kling','muse','eva-magi','eva-happywan','eva-h3','eva-wan'].includes(cfg.route)) return '';
   const last = roles.includes('lastFrame');
   if (roles.includes('firstFrame')) return last ? klingPairPrompt : klingFramePrompt;
-  return cfg.route === 'kling' && cfg.model === klingLineA && last ? klingLastPrompt : '';
+  return '';
 }
 export function composeVideoPrompt(prompt, cfg = {}, roles = [], boardRule = '') {
   const authoredBody = videoPromptBody(prompt);

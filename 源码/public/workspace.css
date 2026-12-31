@@ -258,6 +258,7 @@ header #workspaceSettings { border-radius: 50%; width: 32px; height: 32px; paddi
   box-shadow: 0 4px 24px rgb(var(--glow) / .15),inset 0 1px 0 #ffffff1a;
 }
 .startActions button:active { background-color: #223c61; }
+#nodeComposer .klingConvert { grid-column: 1/-1; justify-self: start; }
 #nodeComposer .videoPrice, #nodeComposer .bananaInfo, #nodeComposer .museInfo, #nodeComposer .klingInfo { grid-column: 1/-1; margin: 0; font-size: 12px; line-height: 1.6; color: #acbbd0; }
 @media (max-width: 510px) {
   #empty { left: calc(50% + 20px); max-width: calc(100% - 64px); }
@@ -493,7 +494,7 @@ dialog.optimizer::backdrop { background:#0002; backdrop-filter:none }
  background:#1a202a; color:#e4edff; font:inherit; text-overflow:ellipsis; cursor:pointer;
 }
 .optimizer .optHistory select:focus-visible { outline:2px solid var(--ui-accent) }
-.optimizer .optNew { white-space:nowrap; border:1px solid #44618c; background:#17263b; color:#c2ddff }
+.optimizer .optNew,.optimizer .optContinue { white-space:nowrap; border:1px solid #44618c; background:#17263b; color:#c2ddff }
 .optimizer .optNotice { margin-top:10px; color:#ebc38d; font-size:12px }
 .optimizer .optRateHead { margin-bottom:8px }
 .optimizer .optRateHead span, .optimizer .optUsage, .optimizer .optFine, .optimizer .optActions span { color:#9daabe; font-size:12px }
@@ -549,6 +550,14 @@ dialog.optimizer::backdrop { background:#0002; backdrop-filter:none }
 .optimizer .optCompose:focus-within { border-color:#719bd9 }
 .optimizer .optCompose textarea { min-height:54px; max-height:16dvh; padding:2px 3px; border:none; outline:none; margin-bottom:5px }
 .optimizer .optFine { margin-top:8px }
+.optimizer .optThread { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; color:#b9d8ff }
+.optimizer .optBack { font-size:12px; padding:4px 6px }
+.optimizer .optReview { flex-wrap:wrap; gap:8px }
+.optimizer .optContinue { margin-left:auto; font-weight:600 }
+@media(max-width:390px) {
+ .optimizer .optReview { gap:4px }
+ .optimizer .optReview button { padding-inline:7px; font-size:12px }
+}
 .optimizer .optError { color:#ffb3a9; margin-bottom:10px; max-height:14dvh; overflow:auto; overflow-wrap:anywhere }
 @media(max-width:380px) {
  .optimizer .optRates label { gap:4px; padding:10px 6px; grid-template-columns:15px 1fr auto auto; font-size:11px }

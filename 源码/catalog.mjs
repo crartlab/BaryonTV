@@ -4,6 +4,7 @@ import {allCinemaSkillIds,validCinemaSkill} from './public/cinema-skills.js';
 import {museCatalog,museIssue,primary,hd,stable,flexible} from './public/muse.js';
 import {happyLines,magiModel,magiLimits} from './public/video-rates.js';
 import * as eva from './eva.mjs';
+import {maxKlingImages,chooseKlingLine} from './public/kling.js';
 import {musicConfig} from './minimax-music.mjs';
 // The same catalog drives the editor and the server's preflight checks.
 const pictures=['gpt-image-2','gpt-image-2-vip','gpt-image-2.5','gpt-image-2.5-flare','gpt-image-2.5-sunburst','gpt-image-2.6','gpt-image-2.6-flare','gpt-image-2.6-sunburst'];
@@ -28,9 +29,9 @@ export const catalog={
   models:[magiModel],lines:{[magiModel]:{label:'MAGI 2.5 · 按次'}},ratios:[...ratios,'auto'],res:['1080p'],seconds:[4,30],
   defaults:{model:magiModel,ratio:'16:9',resolution:'1080p',duration:5,audio:true}},
  muse:museCatalog,
- kling:{label:'可灵 Kling 4.5 · EVA 视频',title:'可灵 Kling 4.5 视频生成',kind:'video',provider:'eva',models:Object.keys(eva.klingLines),lines:eva.klingLines,modelRatios:{[eva.klingLineL]:eva.lineLRatios},
-  ratios,res:['480p','1080p'],seconds:[4,45],frames:true,framesOnly:true,
-  defaults:{model:eva.klingLineA,ratio:'16:9',resolution:'480p',duration:5}},
+ kling:{label:'可灵 Kling 4.5 · EVA 视频',title:'可灵 Kling 4.5 视频生成',kind:'video',provider:'eva',models:Object.keys(eva.klingLines),lines:eva.klingLines,
+  ratios,res:['480p','1080p'],seconds:[4,45],frames:true,exclusiveFrames:true,klingReferences:true,image:maxKlingImages,
+  defaults:{model:eva.klingLineJ,ratio:'16:9',resolution:'480p',duration:5}},
  happywan:{retired:true,label:'HappyWan · 阿里云视频',kind:'video',provider:'aliyun',models:['happywan','happywan-prime'],ratios:['adaptive',...ratios],res:['720p','480p','1080p'],seconds:[2,45],image:50,audio:10,video:10,frames:true},
  agnes:{label:'Agnes · 视频',kind:'video',models:['agnes-video-2.5'],ratios,res:['720p','1080p','2k'],seconds:[4,12],image:5,audio:3,video:1e3,frames:true},
  minimax:{label:'MiniMax H3 · 视频',kind:'video',models:['minimax-h3'],ratios:['16:9','9:16'],res:['480p','768p','1080p'],seconds:[1,15],image:9,audio:3,frames:true},
@@ -89,7 +90,6 @@ export function config(d={}, {newNode=false}={}) {
  if(newNode&&c.retired)throw Error('此直连平台已停用，请选择 EVA 或 GRS AI');
  let fallback=defaults?.model??(route==='muse'?primary:c.models[0]);
  if(newNode&&!d.model){
-  if(route==='kling'&&d.audio!==undefined)fallback=eva.klingModel;
   if(route==='muse'){
    if(d.resolution==='480p'||(d.ratio&&!c.ratios.includes(d.ratio)))fallback=flexible;
    else if(d.resolution==='1080p')fallback=c.lines[primary].durations.includes(d.duration??5)?primary:flexible;
@@ -97,6 +97,7 @@ export function config(d={}, {newNode=false}={}) {
   }
  }
  const model=String(d.model??fallback).trim();
+ if(route==='kling'&&!c.models.includes(model))throw Error(chooseKlingLine);
  if(!(c.custom?/^[a-zA-Z0-9][A-Za-z0-9._:-]{0,119}$/.test(model):c.models.includes(model)))throw Error('模型名称无效');
  const cfg={route,model};
  const line=c.lines?.[model];
@@ -157,7 +158,6 @@ export function validateInputs(cfg,refs,submit=false){
   }
  }
  if((counts.firstFrame||counts.lastFrame)&&(counts.image||counts.audio))throw Error('首尾帧与参考图、参考音频不能混用');
- if(submit&&c.framesOnly&&!c.lines?.[cfg.model]?.standaloneLast&&counts.lastFrame&&!counts.firstFrame)throw Error('使用尾帧时请同时连接首帧');
  if(cfg.route==='grs-happywan' && counts.video && (counts.firstFrame||counts.lastFrame))throw Error('HappyWan 首尾帧不能与参考视频混用');
  if(cfg.route==='happywan'){
   if((counts.firstFrame||counts.lastFrame)&&(counts.video||cfg.taskType!=='auto'))throw Error('首尾帧只适用于生成模式，无法与参考视频混用');

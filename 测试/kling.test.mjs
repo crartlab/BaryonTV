@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {catalog,config,validateInputs} from '../源码/catalog.mjs';
+import {klingPreview as preview,klingJ as lineJ} from '../源码/public/kling.js';
 import {requestBody} from '../源码/eva.mjs';
 import {cinemaSkills,composeVideoPrompt,klingFramePrompt} from '../源码/public/cinema-skills.js';
 import {videoPromptPrefix} from '../源码/public/video-prompt.js';
@@ -59,16 +60,16 @@ test('可灵 Preview 样片、正片、六种画幅和声音布尔值',()=>{
     assert.throws(()=>preset(opt));
   assert.throws(()=>requestBody(cfg,videoPromptPrefix),/镜头/);
 });
-test('一张图可独立运行，自动先首后尾，连线顺序不改变帧的含义',()=>{
+test('指定首帧可独立运行，连线顺序不改变首尾帧的含义',()=>{
   const cfg=preset(),route=catalog.kling,first=frame('firstFrame'),last=frame('lastFrame');
-  assert.deepEqual(inputRoles(first.node,route,catalog),['firstFrame','lastFrame']);
+  assert.deepEqual(inputRoles(first.node,route,catalog),['image','firstFrame','lastFrame']);
   const used=[{source:first.node.id,role:first.role}];
   assert.deepEqual(availableRoles(last.node,route,catalog,used),['lastFrame']);
   assert.deepEqual(availableRoles(last.node,route,catalog,[...used,{source:last.node.id,role:last.role}]),[]);
   validateInputs(cfg,[],true);validateInputs(cfg,[first],true);validateInputs(cfg,[last,first],true);
   assert.throws(()=>validateInputs(cfg,[last],true),/首帧/);
-  assert.throws(()=>validateInputs(cfg,[first,frame('firstFrame','b')],true),/上限/);
-  for(const kind of ['image','video','audio'])assert.throws(()=>validateInputs(cfg,[{node:{kind,file:'a.mp4'},role:kind}],true),/不支持/);
+  assert.throws(()=>validateInputs(cfg,[first,frame('firstFrame','b')],true),/各限/);
+  for(const kind of ['video','audio'])assert.throws(()=>validateInputs(cfg,[{node:{kind,file:'a.mp4'},role:kind}],true),/不支持/);
   const blank=composeVideoPrompt(videoPromptPrefix,cfg,['firstFrame']);
   assert.equal(blank.text,videoPromptPrefix+'\n'+klingFramePrompt);
   assert.equal(requestBody(cfg,blank.text).prompt,blank.text);
@@ -153,128 +154,79 @@ test('不可信的上传目标不会收到图片或凭据',async t=>{
 });
 
 const lineL='kling-4-5-second-line-l',lineA='kling-4.5-preview-A';
-test('可灵线路 L 与旧 Preview 配置隔离，按秒估价，限制画幅，切换不复用声音和 draft 字段',()=>{
+test('仅提供两条 Preview，多图和声音均可用，J 默认，已有 Preview 不替换',()=>{
   const route=catalog.kling;
-  assert.deepEqual(route.models,['kling-4.5-preview',lineL,lineA]);
-  assert.equal(route.lines[lineL].rates['480p']*45,990);
-  assert.equal(route.lines[lineL].rates['1080p']*45,2880);
-  assert.equal(route.lines[preset().model].rates['480p']*45,1215);
-  assert.deepEqual(config({route:'kling',ratio:'16:9',resolution:'480p',duration:45,audio:true}),
-    {route:'kling',model:'kling-4.5-preview',ratio:'16:9',resolution:'480p',duration:45,audio:true});
-  for(const ratio of ['9:16','16:9'])for(const resolution of ['480p','1080p']){
-    const cfg=preset({model:lineL,ratio,resolution,duration:45,audio:false});
-    assert.equal(cfg.audio,undefined);
-    assert.deepEqual(requestBody(cfg,'镜头拉远'),{model:lineL,prompt:'镜头拉远',seconds:45,aspect_ratio:ratio,resolution});
+  assert.deepEqual(route.models,[preview,lineJ]);
+  assert.deepEqual(Object.keys(route.lines),route.models);
+  assert.equal(config({route:'kling'},{newNode:true}).model,lineJ);
+  assert.equal(config({route:'kling'}).model,preview);
+  assert.deepEqual(route.lines[preview].rates,{'480p':27,'1080p':70});
+  for(const model of route.models){
+    const cfg=preset({model,ratio:'4:3',duration:45,audio:false,resolution:'1080p'});
     assert.deepEqual(config(cfg),cfg);
+    assert.equal(route.lines[model].referenceImages,9);
+    assert.equal(requestBody(cfg,'转身').generate_audio,false);
   }
-  assert.throws(()=>preset({model:lineL,ratio:'1:1'}),/画幅/);
-  assert.throws(()=>requestBody({...preset({model:lineL}),duration:46},'转场'),/45/);
-  assert.match(composeVideoPrompt('',preset({model:lineL}),['lastFrame','firstFrame']).text,/过渡至尾帧/);
 });
-test('可灵线路 L 可存草稿，运行前拦截缺帧、同图、重复端口、普通参考图和混用',()=>{
-  const c=preset({model:lineL}),f=frame('firstFrame'),l=frame('lastFrame');
-  validateInputs(c,[],true);
-  validateInputs(c,[{node:{kind:'note',id:'p'},role:'prompt'}],true);
-  for(const pair of [[f],[l]]){
-    validateInputs(c,pair,false);
-    assert.throws(()=>validateInputs(c,pair,true),/首帧和尾帧/);
-  }
-  assert.throws(()=>validateInputs(c,[f,{role:'lastFrame',node:f.node}],false),/不同图片/);
-  assert.throws(()=>validateInputs(c,[f,{role:'lastFrame',node:{...f.node,id:'copy'}}],true),/不同图片/);
-  assert.throws(()=>validateInputs(c,[f,l,frame('lastFrame','extra')],true),/上限/);
-  for(const kind of ['image','audio','video'])assert.throws(()=>validateInputs(c,[f,l,{role:kind,node:{kind,id:'x',file:'a.png'}}],true),/不支持/);
-  validateInputs(c,[l,f],true);
-});
-test('特价 A 的分辨率、时长、估价与独立尾帧规则不改变 Preview 或 L',()=>{
-  const cfg=preset({model:lineA}),end=[frame('lastFrame')];
-  assert.deepEqual([cfg.duration,cfg.resolution,cfg.ratio,cfg.audio],[5,'480p','16:9',undefined]);
-  assert.deepEqual(config(cfg),cfg);
-  assert.deepEqual(catalog.kling.lines[lineA].rates,{'480p':16,'1080p':54});
-  assert.equal(preset({model:lineA,ratio:'adaptive'}).ratio,'16:9');
-  for(const ratio of catalog.kling.ratios)for(const duration of [3,45])for(const resolution of ['480p','1080p']){
-    const c=preset({model:lineA,ratio,duration,resolution,audio:true});
-    assert.deepEqual(requestBody(c,'跟拍'),{model:lineA,prompt:'跟拍',seconds:duration,resolution,ratio});
-  }
-  for(const duration of [2,3.5,46])assert.throws(()=>preset({model:lineA,duration}),/3–45/);
-  assert.throws(()=>preset({model:lineA,resolution:'720p'}),/分辨率/);
-  assert.throws(()=>preset({model:lineL,duration:3}),/4–45/);
-  assert.throws(()=>preset({duration:3}),/4–45/);
-  assert.throws(()=>validateInputs(preset(),end,true),/首帧/);
-  assert.throws(()=>validateInputs(preset({model:lineL}),end,true),/两张/);
-  validateInputs(cfg,end,true);
-  assert.match(composeVideoPrompt('',cfg,['lastFrame']).text,/收束到尾帧/);
-  assert.doesNotMatch(composeVideoPrompt('自定义动作',cfg,['lastFrame']).text,/收束到尾帧/);
-  for(const role of ['image','audio','video'])assert.throws(()=>validateInputs(cfg,[frame(role)],true),/线路 A/);
-  assert.throws(()=>validateInputs(cfg,[frame('lastFrame'),frame('lastFrame','two')],true),/上限/);
-  const ref=frame('firstFrame');
-  ref.node.file='file.webp';assert.throws(()=>validateInputs(cfg,[ref],true),/JPEG/);
-  ref.node.file='file.jpeg';ref.node.size=30*1024*1024;
-  validateInputs(cfg,[ref],true);ref.node.size++;
-  assert.throws(()=>validateInputs(cfg,[ref],true),/30 MiB/);
-});
-test('特价 A 四种输入，带图自动画幅，无 draft 和音频参数，发单前检查所有本地帧',async t=>{
+
+test('旧 A 和 L 不再新建或提交，旧任务仍以原 ID 查询，不能自动换线付费',async t=>{
   const {dir,eva}=await fixture(t);
-  const first=frame('firstFrame'),last=frame('lastFrame');
-  for(const {node} of [first,last])await writeFile(join(dir,node.file),node.id);
-  let uploads=0,orders=0;
-  const n={config:preset({model:lineA,resolution:'480p',duration:3,ratio:'3:4'}),kind:'video',text:'回头',runKey:'mock_run'};
-  const expected={model:lineA,prompt:'回头',seconds:3,resolution:'480p',ratio:'3:4'};
-  const signed=i=>'https://cdn.example/'+i+'.png';
+  let lookups=0;
   t.mock.method(globalThis,'fetch',async(url,opts)=>{
-    const {hostname,pathname}=new URL(url);
-    assert.equal(hostname,'api.eveapis.com');
-    if(pathname==='/v1/models')return Response.json({data:[{id:lineA}]});
-    if(pathname==='/v1/video/uploads')return Response.json({upload:{id:'img'+(++uploads)},chunk_size:128});
-    if(opts.method==='PUT')return new Response(null,{status:204});
-    if(pathname.endsWith('/complete'))return Response.json({url:signed(uploads)});
-    if(pathname==='/v1/videos/task_A')return Response.json({status:'completed',video_url:'https://cdn.example/out.mp4'});
-    assert.equal(pathname,'/v1/videos');
-    assert.equal(opts.headers['Idempotency-Key'],n.runKey);
-    assert.deepEqual(JSON.parse(opts.body),expected);
-    orders++;
-    return Response.json({id:'task_A',status:'queued'});
+    assert.equal(opts.method,'GET');
+    assert.equal(new URL(url).pathname,'/v1/videos/old-task');
+    lookups++;return Response.json({status:'completed'});
   });
-  const allowed=await eva.check();
-  assert.ok(allowed.klingLineA&&!allowed.kling&&!allowed.klingLineL);
-  const submit=refs=>eva.submit({...n},refs,dir,null,()=>{});
-  await submit([]);
-  expected.ratio='adaptive';expected.last_frame=signed(1);n.runKey='last_only';
-  await submit([last]);
-  delete expected.last_frame;expected.first_frame=signed(2);n.runKey='first_only';
-  await submit([first]);
-  expected.last_frame=signed(3);expected.first_frame=signed(4);n.runKey='both_frames';
-  const task=await submit([last,first]);
-  assert.equal((await eva.query({...n,remote:task.id})).results[0].url,'https://cdn.example/out.mp4');
-  await truncate(join(dir,last.node.file),30*1024*1024+1);
-  await assert.rejects(submit([first,last]),err=>err.notSubmitted&&/30 MiB/.test(err.message));
-  assert.equal(uploads,4);assert.equal(orders,4);
+  for(const model of [lineA,lineL]){
+    const cfg={...preset(),model};
+    assert.throws(()=>preset({model}),/已停用/);
+    assert.throws(()=>requestBody(cfg,'未发送'),/已停用/);
+    const n={config:cfg,remote:'old-task',kind:'video',text:'未发送'};
+    await assert.rejects(eva.submit(n,[],dir,null,()=>{}),/已停用/);
+    assert.equal((await eva.query(n)).status,'succeeded');
+  }
+  assert.equal(lookups,2);
 });
-test('模拟 L 双帧分别上传、鉴权、独立查权与请求参数，地址冲突或缺帧不会建单',async t=>{
+
+test('按秒线路的图片格式、文件大小和提示词上限在发单前校验',async t=>{
   const {dir,eva}=await fixture(t);
-  for(const id of ['firstFrame','lastFrame'])await writeFile(join(dir,id+'.png'),id);
-  let uploads=0,orders=0,same=false;
+  const n={config:preset(),kind:'video',text:'向前走'};
+  const a=frame('image','start'),b=frame('image','end');
+  b.node.file='end.webp';
+  assert.throws(()=>validateInputs(n.config,[a,b]),/JPG/);
+  validateInputs(preset({model:lineJ}),[a,b]);
+  assert.throws(()=>requestBody(n.config,'字'.repeat(22001)),/22000/);
+  for(const ref of [a,b])await writeFile(join(dir,ref.node.file),'photo');
+  b.node.file='end.png';
+  await writeFile(join(dir,b.node.file),'end');
+  await truncate(join(dir,b.node.file),30*1024*1024+1);
+  const fetch=t.mock.method(globalThis,'fetch',async()=>{throw Error('不应上传');});
+  await assert.rejects(eva.submit(n,[a,b],dir,null,()=>{}),e=>e.notSubmitted&&/30 MB/.test(e.message));
+  assert.equal(fetch.mock.calls.length,0);
+});
+
+test('按秒线路在样片和正片中按连线顺序提交多图，按画幅、声音和时长组装',async t=>{
+  const {dir,eva}=await fixture(t);
+  const images=Array.from({length:9},(_,i)=>frame('image','image'+(9-i)));
+  for(const {node} of images)await writeFile(join(dir,node.file),node.id);
+  const payloads=[],uploads=[];
   t.mock.method(globalThis,'fetch',async(url,opts)=>{
-    const {hostname,pathname}=new URL(url);
-    assert.equal(hostname,'api.eveapis.com');
-    assert.equal(opts.headers.Authorization,'Bearer fixture-only');
-    if(pathname==='/v1/models')return Response.json({data:[{id:lineL}]});
-    if(pathname==='/v1/video/uploads')return Response.json({upload:{id:'img'+(++uploads)},chunk_size:128});
-    if(opts.method==='PUT')return new Response(null,{status:204});
-    if(pathname.endsWith('/complete'))return Response.json({url:'https://cdn.example/'+(same?1:uploads)+'.png'});
+    const {pathname}=new URL(url);
+    if(pathname==='/v1/video/uploads')return Response.json({upload:{id:'photo'+uploads.length},chunk_size:128});
+    if(opts.method==='PUT'){uploads.push(opts.body.toString());return new Response(null,{status:204});}
+    if(pathname.endsWith('/complete'))return Response.json({url:'https://example.org/'+uploads.at(-1)+'.png'});
     assert.equal(pathname,'/v1/videos');
-    assert.equal(opts.headers['Idempotency-Key'],'one_run');
-    assert.deepEqual(JSON.parse(opts.body),{model:lineL,aspect_ratio:'16:9',resolution:'480p',seconds:5,prompt:'转场',
-      first_frame:'https://cdn.example/2.png',last_frame:'https://cdn.example/1.png'});
-    orders++;
-    return Response.json({id:'task_L',status:'queued'});
+    payloads.push(JSON.parse(opts.body));return Response.json({id:'task_preview',status:'queued'});
   });
-  const allowed=await eva.check();assert.equal(allowed.kling,false);assert.equal(allowed.klingLineL,true);
-  const n={config:preset({model:lineL}),text:'转场',kind:'video',runKey:'one_run'};
-  const post=frames=>eva.submit(n,frames,dir,null,()=>{});
-  const f=frame('firstFrame'),l=frame('lastFrame');
-  await assert.rejects(post([f]),/首帧和尾帧/);assert.equal(uploads,0);
-  assert.equal((await post([l,f])).id,'task_L');
-  same=true;await assert.rejects(post([f,l]),/相同/);assert.equal(orders,1);
+  for(const resolution of ['480p','1080p']){
+    const config=preset({resolution,duration:45,ratio:'21:9',audio:false});
+    const n={config,kind:'video',text:'@图片1 站在 @图片9 门前',runKey:'kling_preview_'+resolution};
+    await eva.submit(n,[images[0],{role:'prompt',node:{kind:'note'}},...images.slice(1)],dir,null,()=>{});
+    assert.deepEqual(payloads.at(-1),{model:preview,prompt:n.text,ratio:'21:9',duration:45,generate_audio:false,
+      resolution,...(resolution==='480p'?{draft:true}:{}),reference_images:images.map(r=>'https://example.org/'+r.node.id+'.png')});
+  }
+  assert.equal(uploads.length,18);
+  assert.equal(payloads.length,2);
 });
 
 const channelReset=(preTLS=false)=>new TypeError('fetch failed',{cause:Object.assign(
@@ -352,4 +304,71 @@ test('重连前复查节点，已删除则停止，不因 5xx 或审核失败重
   await assert.rejects(eva.submit(n,[],dir,null,()=>{}),/503/);
   await assert.rejects(eva.submit(n,[],dir,null,()=>{}),/content_policy_violation/);
   assert.equal(calls,3);
+});
+
+test('可灵 J 参数与两线多图、首尾帧互斥校验',()=>{
+  const cfg=preset({model:lineJ}),route=catalog.kling;
+  assert.deepEqual([cfg.duration,cfg.resolution,cfg.audio],[5,'480p',true]);
+  assert.deepEqual(route.lines[lineJ].rates,{'480p':16,'1080p':54});
+  assert.deepEqual(config(cfg),cfg);
+  for(const ratio of catalog.kling.ratios)for(const duration of [4,45])for(const resolution of ['480p','1080p']){
+    const c=preset({model:lineJ,ratio,duration,resolution,audio:false});
+    assert.deepEqual(requestBody(c,' 雨夜 '),{model:lineJ,prompt:'雨夜',seconds:duration,aspect_ratio:ratio,resolution,generate_audio:false});
+  }
+  for(const duration of [3,4.5,46])assert.throws(()=>preset({model:lineJ,duration}),/时长/);
+  const images=Array.from({length:10},(_,i)=>frame('image','ref'+i));
+  const first=frame('firstFrame'),last=frame('lastFrame');
+  const edges=images.map(({node,role})=>({source:node.id,role}));
+  assert.deepEqual(inputRoles(first.node,route,catalog),['image','firstFrame','lastFrame']);
+  assert.deepEqual(availableRoles(first.node,route,catalog,[]),['image']);
+  assert.deepEqual(availableRoles(first.node,route,catalog,edges.slice(0,8)),['image']);
+  assert.deepEqual(availableRoles(first.node,route,catalog,edges.slice(0,9)),[]);
+  assert.deepEqual(availableRoles(last.node,route,catalog,[{source:first.node.id,role:first.role}]),['lastFrame']);
+  for(const refs of [[],[first],[last,first],images.slice(0,1),images.slice(0,9)])validateInputs(cfg,refs,true);
+  assert.throws(()=>validateInputs(cfg,images),/9 张/);
+  assert.throws(()=>validateInputs(cfg,[last],true),/同时连接首帧/);
+  for(const role of ['audio','video'])assert.throws(()=>validateInputs(cfg,[frame(role)],true),/不支持/);
+  for(const ref of [first,last])assert.throws(()=>validateInputs(cfg,[images[0],ref]),/不能混用/);
+  for(const model of [preview,lineJ]){
+    validateInputs(preset({model}),images.slice(0,9),true);
+    assert.throws(()=>validateInputs(preset({model}),images,true),/9 张/);
+    assert.throws(()=>validateInputs(preset({model}),[first,images[0]],true),/不能混用/);
+  }
+});
+
+test('可灵 J 在发单前验证全组，按连线顺序提交 1–9 张图，帧模式跟随首帧',async t=>{
+  const {dir,eva}=await fixture(t);
+  const images=Array.from({length:10},(_,i)=>frame('image','ref'+i));
+  const first=frame('firstFrame'),last=frame('lastFrame');
+  for(const {node} of [...images,first,last])await writeFile(join(dir,node.file),node.id);
+  const payloads=[],uploaded=[];
+  const n={config:preset({model:lineJ,duration:45,resolution:'1080p',ratio:'9:16'}),kind:'video',text:'向门外走去',runKey:'kling_j_qa'};
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    const {pathname,hostname}=new URL(url);
+    assert.equal(hostname,'api.eveapis.com');
+    if(pathname==='/v1/models')return Response.json({data:[{id:lineJ}]});
+    if(pathname==='/v1/video/uploads')return Response.json({upload:{id:'img'+uploaded.length},chunk_size:128});
+    if(opts.method==='PUT'){uploaded.push(opts.body.toString());return new Response(null,{status:204});}
+    if(pathname.endsWith('/complete'))return Response.json({url:'https://example.org/'+uploaded.at(-1)+'.png'});
+    assert.equal(pathname,'/v1/videos');assert.equal(opts.headers['Idempotency-Key'],n.runKey);
+    payloads.push(JSON.parse(opts.body));
+    return Response.json({id:'task_J',status:'queued'});
+  });
+  const allowed=await eva.check();assert.ok(allowed.klingLineJ&&!allowed.kling);
+  assert.deepEqual(Object.keys(allowed).filter(key=>key.startsWith('kling')),['kling','klingLineJ']);
+  const submit=refs=>eva.submit({...n},refs,dir,null,()=>{});
+  await assert.rejects(submit([images[0],first]),/不能混用/);
+  await assert.rejects(submit(images),/9 张/);
+  await assert.rejects(submit([images[0],frame('image','missing')]),e=>e.notSubmitted===true);
+  assert.deepEqual([uploaded.length,payloads.length],[0,0]);
+  const ordered=images.slice(0,9).reverse();
+  await submit([ordered[0],{role:'prompt',node:{kind:'note'}},...ordered.slice(1)]);
+  const expected={model:lineJ,prompt:n.text,seconds:45,aspect_ratio:'9:16',resolution:'1080p',generate_audio:true};
+  assert.deepEqual(uploaded,ordered.map(r=>r.node.id));
+  assert.deepEqual(payloads[0],{...expected,reference_images:uploaded.map(id=>'https://example.org/'+id+'.png')});
+  await submit([images[0]]);assert.deepEqual(payloads[1],{...expected,reference_images:['https://example.org/ref0.png']});
+  await submit([]);assert.deepEqual(payloads[2],expected);
+  delete expected.aspect_ratio;
+  await submit([last,first]);assert.deepEqual(payloads[3],{...expected,first_frame:'https://example.org/firstFrame.png',last_frame:'https://example.org/lastFrame.png'});
+  assert.equal(payloads.length,4);
 });

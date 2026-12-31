@@ -524,13 +524,13 @@ const finishFiles=Object.fromEntries(finishes.filter(([, ,file])=>file).map(([, 
 const files={...finishFiles,
   '/vibe.js':'vibe.js','/prompt-optimizer.js':'prompt-optimizer.js','/video-directions.js':'video-directions.js',
   '/image-viewer.js':'image-viewer.js','/image-viewer.css':'image-viewer.css',
-  '/output-layout.js':'output-layout.js','/stitch-layout.js':'stitch-layout.js','/node-finish.js':'node-finish.js','/eva-editor.js':'eva-editor.js','/muse.js':'muse.js','/video-rates.js':'video-rates.js','/mj-lines.js':'mj-lines.js','/cinema-skills.js':'cinema-skills.js','/desk-audio.js':'desk-audio.js','/board-presence.js':'board-presence.js','/timeline-preview.js':'timeline-preview.js','/workspace.css':'workspace.css','/workspace-controls.js':'workspace-controls.js','/music-editor.js':'music-editor.js','/workspace-surface.js':'workspace-surface.js','/browser-surface.js':'browser-surface.js','/project-menu.js':'project-menu.js','/project-menu.css':'project-menu.css','/desk-layout.js':'desk-layout.js','/desk-timeline.js':'desk-timeline.js','/edit-desk.js':'edit-desk.js','/desk-player.js':'desk-player.js','/edit-desk.css':'edit-desk.css','/video-prompt.js':'video-prompt.js','/note-size.js':'note-size.js','/light.js':'light.js','/welcome.js':'welcome.js','/prism.css':'prism.css','/glass-wave.webp':'glass-wave.webp','/announcement.json':'announcement.json','/support-qr.png':'support-qr.png','/canvas-actions.js':'canvas-actions.js','/open-audio.js':'open-audio.js','/roughcut.js':'roughcut.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/generator.js':'generator.js','/icons.js':'icons.js','/avatar.png':'avatar.png'};
+  '/output-layout.js':'output-layout.js','/stitch-layout.js':'stitch-layout.js','/node-finish.js':'node-finish.js','/eva-editor.js':'eva-editor.js','/muse.js':'muse.js','/video-rates.js':'video-rates.js','/mj-lines.js':'mj-lines.js','/kling.js':'kling.js','/cinema-skills.js':'cinema-skills.js','/desk-audio.js':'desk-audio.js','/board-presence.js':'board-presence.js','/timeline-preview.js':'timeline-preview.js','/workspace.css':'workspace.css','/workspace-controls.js':'workspace-controls.js','/music-editor.js':'music-editor.js','/workspace-surface.js':'workspace-surface.js','/browser-surface.js':'browser-surface.js','/project-menu.js':'project-menu.js','/project-menu.css':'project-menu.css','/desk-layout.js':'desk-layout.js','/desk-timeline.js':'desk-timeline.js','/edit-desk.js':'edit-desk.js','/desk-player.js':'desk-player.js','/edit-desk.css':'edit-desk.css','/video-prompt.js':'video-prompt.js','/note-size.js':'note-size.js','/light.js':'light.js','/welcome.js':'welcome.js','/prism.css':'prism.css','/glass-wave.webp':'glass-wave.webp','/announcement.json':'announcement.json','/support-qr.png':'support-qr.png','/canvas-actions.js':'canvas-actions.js','/open-audio.js':'open-audio.js','/roughcut.js':'roughcut.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/generator.js':'generator.js','/icons.js':'icons.js','/avatar.png':'avatar.png'};
 const hosts=new Set(['127.0.0.1:'+port,'localhost:'+port]);
 let keyReady=grs.configured();
 let evaReady=eva.configured();
 let claudeReady=eva.claudeConfigured();
 const vibe=vibeStore(db,messages=>eva.vibeChat(messages,claudeReady));
-const optimizations=promptHistory(db,data=>eva.optimizePrompt(data,claudeReady),eva.claudeModels[0].id);
+const optimizations=promptHistory(db,(data,history)=>eva.optimizePrompt(data,claudeReady,history),eva.claudeModels[0].id);
 const keyMode=process.env.GRSAI_API_KEY?'environment':process.platform==='darwin'?'keychain':'manual';
 const localSpeech=Boolean(ffmpeg)&&process.platform==='darwin';
 const instance=randomUUID();
@@ -1117,7 +1117,7 @@ const server=http.createServer(async(req,res)=>{
       const effective=eva.resolveStyle(recipe,mjDefaults.get(n.board),submitted);
       const styleSource=effective.route==='midjourney'?eva.styleSource(effective,nodes):null;
       if(['kling','muse',...evaVideo].includes(recipe.route)&&!videoPromptBody(prompt)&&!defaultFramePrompt(recipe,refs.map(r=>r.role)))
-        fail(definition.lines?.[recipe.model]?.standaloneLast?'请写下镜头内容，或连接首帧或尾帧图片':'请写下镜头内容，或连接首帧图片');
+        fail('请写下镜头内容，或连接首帧图片');
       if(definition.provider==='eva')eva.preflight(effective,submitted);
       else if(n.config.route!=='stitch'&&!(catalog[n.config.route].kind==='video'?videoPromptBody(prompt):prompt))fail('请输入提示词，或接入一张有内容的便签');
       if(n.config.route==='speech'&&prompt.length>12000)fail('一次配音最多 12000 字，请拆成多个节点');
@@ -1136,7 +1136,9 @@ const server=http.createServer(async(req,res)=>{
     }
     if(graph[2]==='inputs'&&['POST','DELETE'].includes(req.method)){
       const source=get(String(d.source)),kind=source.kind==='generator'?catalog[source.config.route].kind:source.kind;
-      const role=d.role||(kind==='note'?'prompt':kind==='image'&&catalog[n.config.route].framesOnly?
+      const route=catalog[n.config.route];
+      const frames=route.klingReferences&&n.inputs.some(e=>e.role==='firstFrame'||e.role==='lastFrame');
+      const role=d.role||(kind==='note'?'prompt':kind==='image'&&frames?
         (n.inputs.find(e=>e.source===source.id)?.role||(n.inputs.some(e=>e.role==='firstFrame')?'lastFrame':'firstFrame')):kind);
       const kept=n.inputs.filter(i=>i.source!==source.id||i.role!==role);
       if(req.method==='POST'&&kept.length===n.inputs.length)kept.push({source:source.id,role});
