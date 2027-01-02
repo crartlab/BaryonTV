@@ -79,7 +79,7 @@ export function attachOptimizer({form,text,node,state,request,toast,context}){
   const snapshot=text.value;
   const original=ctx.target==='video'?videoPromptBody(snapshot):snapshot.trim();
   const owner={board:node.board,node:node.id};
-  openOptimizer({state,request,ctx,owner,original,apply(value){
+  openOptimizer({state,request,ctx,owner,original,sourceField:text,apply(value){
    const current=context();
    if(state.board!==owner.board||!form.isConnected||form.inert||button.disabled||current?.key!==ctx.key||text.value!==snapshot){
     return '原编辑框已变化，请复制优化稿后重新核对。';
@@ -94,9 +94,24 @@ export function attachOptimizer({form,text,node,state,request,toast,context}){
  return button;
 }
 
-function openOptimizer({state,request,ctx,owner,original,apply}){
+// showModal sends wheel events over the inert editor to the dialog backdrop.
+// Scroll only the source editor, keeping focus and all edits in the optimizer.
+export function scrollOptimizerSource(event,field){
+ const {currentTarget:dialog,clientX:x,clientY:y,deltaMode,deltaY}=event;
+ if(event.target!==dialog||event.ctrlKey||event.metaKey||!deltaY||!field.isConnected)return;
+ const inside=({left,right,top,bottom})=>x>=left&&x<right&&y>=top&&y<bottom;
+ if(inside(dialog.getBoundingClientRect())||!inside(field.form.getBoundingClientRect()))return;
+ let pixels=deltaY;
+ if(deltaMode===1)pixels*=parseFloat(getComputedStyle(field).lineHeight);
+ if(deltaMode===2)pixels*=field.clientHeight;
+ event.preventDefault();
+ field.scrollTop+=pixels;
+}
+
+function openOptimizer({state,request,ctx,owner,original,sourceField,apply}){
  const dialog=document.createElement('dialog');
  dialog.className='optimizer';dialog.setAttribute('aria-labelledby','optTitle');
+ dialog.addEventListener('wheel',event=>scrollOptimizerSource(event,sourceField),{passive:false});
  dialog.innerHTML=`
   <div class="optHead"><strong id="optTitle">${icon('spark')}提示词优化</strong><span>Claude · EVA</span>
    <button type="button" class="optClose" aria-label="关闭提示词优化">${icon('close')}</button></div>

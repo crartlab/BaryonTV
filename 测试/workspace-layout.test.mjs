@@ -5,7 +5,29 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {workspaceLayout} from '../源码/workspace-layout.mjs';
 import {catalog} from '../源码/catalog.mjs';
+import {scrollOptimizerSource} from '../源码/public/prompt-optimizer.js';
 import {finishes,defaultFinish,finishForNode,assignFinish,finishUsage} from '../源码/public/node-finish.js';
+
+test('提示词优化只接管原编辑框上方的滚动，侧栏、画布和缩放手势保持独立',()=>{
+ const dialog={getBoundingClientRect:()=>({left:600,right:990,top:50,bottom:800})};
+ const form={getBoundingClientRect:()=>({left:20,right:640,top:150,bottom:660})};
+ const field={form,isConnected:true,scrollTop:0,clientHeight:240};
+ function wheel(options){
+  let prevented=false;
+  scrollOptimizerSource({currentTarget:dialog,target:dialog,clientX:180,clientY:275,
+   deltaMode:0,deltaY:80,preventDefault(){prevented=true;},...options},field);
+  return prevented;
+ }
+ assert.equal(wheel({deltaMode:2,deltaY:1}),true);
+ assert.equal(field.scrollTop,240);
+ assert.equal(wheel({deltaY:-75}),true);
+ assert.equal(field.scrollTop,165);
+ for(const event of [{clientX:610},{clientY:60},{target:{}},{ctrlKey:true},{metaKey:true},{deltaY:0}])
+  assert.equal(wheel(event),false);
+ field.isConnected=false;
+ assert.equal(wheel({}),false);
+ assert.equal(field.scrollTop,165);
+});
 
 function fixture(t){
  const db=new DatabaseSync(':memory:');
