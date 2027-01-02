@@ -33,6 +33,28 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  const q=s=>form.querySelector(s);
  const options=(values,current)=>values.map(v=>'<option '+(v===current?'selected':'')+' value="'+safe(v)+'">'+safe(v)+'</option>').join('');
  let base=node,edges=node.inputs.map(edge=>({...edge})),busy=false,conflict=false,retry=null;
+ // The parameter panel edits a draft. Undo its connections locally until Save
+ // commits the whole form as one canvas edit.
+ const inputUndo=[],inputRedo=[];
+ form.tabIndex=-1;
+ function changeInputs(change){
+  inputUndo.push(structuredClone(edges));
+  if(inputUndo.length>10)inputUndo.shift();
+  inputRedo.length=0;
+  change();
+  renderInputs();
+  form.focus({preventScroll:true});
+ }
+ function inputHistory(action){
+  const back=action==='undo',from=back?inputUndo:inputRedo;
+  if(busy||conflict)return true;
+  if(!from.length)return false;
+  (back?inputRedo:inputUndo).push(edges);
+  edges=from.pop();
+  renderInputs();
+  toast(back?'已撤销输入调整':'已重做输入调整');
+  return true;
+ }
  const routeOptions=Object.entries(state.catalog).filter(([id,c])=>!c.retired||id===node.config.route).map(([id,c])=>'<option value="'+safe(id)+'">'+safe(c.label)+(c.retired?'（已停用）':'')+'</option>').join('');
  form.innerHTML=`<div class="editorTop"><div class="modeTabs" role="group" aria-label="节点编辑">
    <button type="button" class="promptMode" aria-pressed="true">提示词</button>
@@ -93,10 +115,9 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
    const frames=images.some(e=>e.role!=='image');
    convert.hidden=!route.klingReferences||!images.length||images.length>(frames?route.image:2);
    convert.textContent=frames?'全部改为参考图':images.length===1?'改为首帧':'按顺序改为首尾帧';
-   convert.onclick=()=>{
+   convert.onclick=()=>changeInputs(()=>{
     images.forEach((edge,i)=>{edge.role=frames?'image':i?'lastFrame':'firstFrame';});
-    renderInputs();
-   };
+   });
   }
   q('.connections').innerHTML=edges.map((e,i)=>{
     const src=boardNodes.find(n=>n.id===e.source);
@@ -186,7 +207,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   const button=e.target.closest('button');
   if(!button)return;
   if(button.classList.contains('editStitch')){showSettings(true);return;}
-  if(button.classList.contains('reverseStitch')){edges.reverse();renderInputs();return;}
+  if(button.classList.contains('reverseStitch')){changeInputs(()=>edges.reverse());return;}
   const {ratio,layout,axis}=button.dataset;
   if(button.getAttribute('aria-pressed')==='true')return;
   if(ratio==='auto')setStitch(straight??{...stitch,ratio});
@@ -349,14 +370,17 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   const src=state.nodes.find(n=>n.id===q('.source').value);
   if(!src)return;
   const role=availableRoles(src,kindFor(),state.catalog,edges)[0];
-  if(role)edges.push({source:src.id,role});renderInputs();
+  if(role)changeInputs(()=>edges.push({source:src.id,role}));
  };
- q('.connections').onchange=e=>{if(e.target.matches('[data-index]')){edges[Number(e.target.dataset.index)].role=e.target.value;renderInputs();}};
+ q('.connections').onchange=e=>{
+  if(e.target.matches('[data-index]'))changeInputs(()=>{edges[Number(e.target.dataset.index)].role=e.target.value;});
+ };
  q('.connections').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-cut'))edges.splice(Number(b.dataset.cut),1);
-  if(b.hasAttribute('data-up')){const i=Number(b.dataset.up);if(i>0)[edges[i-1],edges[i]]=[edges[i],edges[i-1]];}
-  renderInputs();
+  if(b.hasAttribute('data-cut'))changeInputs(()=>edges.splice(Number(b.dataset.cut),1));
+  if(b.hasAttribute('data-up'))changeInputs(()=>{
+   const i=Number(b.dataset.up);if(i>0)[edges[i-1],edges[i]]=[edges[i],edges[i-1]];
+  });
  };
  function values(){
   const {title,text,...config}=Object.fromEntries(new FormData(form));
@@ -438,7 +462,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   if(key==='text')text.value=n.text||'';
   if(key==='title')title.value=n.title;
   if(key==='config'){form.elements.route.value=n.config.route;previousKind=kindFor().kind;renderParams(n.config);}
-  if(key==='inputs'){edges=n.inputs.map(edge=>({...edge}));renderInputs();}
+  if(key==='inputs'){inputUndo.length=inputRedo.length=0;edges=n.inputs.map(edge=>({...edge}));renderInputs();}
  }
  let latest=node;
  function sync(next){
@@ -497,6 +521,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
      const saved=await request('/api/generators/'+node.id,'PATCH',{version:base.version,...changes});
      for(const key of Object.keys(changes))if(!equal(local[key],saved[key]))applyField(key,saved);
      base=latest=saved;
+     inputUndo.length=inputRedo.length=0;
     }
     if(run){
      if(!retry||retry.version!==base.version)retry={version:base.version,runKey:crypto.randomUUID()};
@@ -508,7 +533,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   }catch(err){q('.editorError').textContent=err.message;if(!form.isConnected)toast(err.message);}
   finally{busy=false;form.inert=false;summary();}
  };
- return {form,sync,showSettings,draft:values,dirty:()=>Object.entries(values()).some(([key,v])=>!equal(v,base[key]))};
+ return {form,sync,showSettings,inputHistory,draft:values,dirty:()=>Object.entries(values()).some(([key,v])=>!equal(v,base[key]))};
 }
 
 export function noteEditor(node,{state,request,mutate,toast,close}){

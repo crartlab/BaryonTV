@@ -59,8 +59,10 @@ for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.da
 function toast(message){const el=$('#toast');el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3700);}
 const presence = boardPresence($('#status'));
 const status = presence.status;
+const canvasSession=crypto.randomUUID();
 async function request(url,method='GET',body,raw=false){
  const options={method,headers:{'X-Canvas-Client':'1'}};
+ if(method!=='GET')options.headers['X-Canvas-History']=canvasSession;
  if(body!==undefined){options.body=raw?body:JSON.stringify(body);if(!raw)options.headers['Content-Type']='application/json';}
  const res=await fetch(url,options);
  const data=await res.json();if(!res.ok)throw Object.assign(Error(data.error||'请求失败'),{status:res.status});return data;
@@ -105,10 +107,38 @@ async function update(force=false){
   status('已同步');
  }catch(e){if(ticket===readNo && id===state.board)status('连接中断',true);if(force)throw e;}
 }
+const afterSave=[];
 async function mutate(fn){
  mutation++;++readNo;status('保存中');
  try{return await fn();}
- finally{mutation--;if(!mutation)await update(true);}
+ finally{
+  mutation--;
+  if(!mutation){
+   try{await update(true);}
+   finally{if(!mutation)for(const resolve of afterSave.splice(0))resolve();}
+  }
+ }
+}
+// Queue rapid shortcuts behind an in-flight cut/drop, so the first undo
+// always addresses the gesture that just ended.
+let historyQueue=Promise.resolve();
+function canvasShortcut(action,target=document.activeElement){
+ const board=state.board;
+ if(!board||!ready||restartingService||!drawer.hidden||
+    document.querySelector('dialog[open],#projectMenu:not([hidden]),#createMenu:not([hidden])')||
+    target?.closest?.('.deskPanel,input,textarea,select,[contenteditable],audio[controls],video[controls],#vibePanel'))return false;
+ if(drag||wire||noteResize.active())return true;
+ if(target?.closest?.('#nodeComposer')&&editors.get(composerId)?.inputHistory?.(action))return true;
+ const verb=action==='undo'?'撤销':'重做';
+ historyQueue=historyQueue.then(async()=>{
+  while(mutation)await new Promise(resolve=>afterSave.push(resolve));
+  if(state.board!==board||drag||wire||noteResize.active()||restartingService)return;
+  const dirty=[...editors].filter(([,editor])=>editor.dirty()).map(([id])=>id);
+  if([...cards.values()].some(card=>card.desk?.unsaved))return toast('请等待剪辑台保存完成');
+  const result=await mutate(()=>request('/api/boards/'+board+'/history','POST',{action,dirty}));
+  if(state.board===board)toast(result.changed?'已'+verb+'「'+result.label+'」':'没有可'+verb+'的画布操作');
+ }).catch(error=>{if(state.board===board)toast(error.message);});
+ return true;
 }
 async function restartWorkspace(){
  if(restartingService)return;
@@ -1048,6 +1078,7 @@ const wireTool=wirePicker({stage,layer:edgeLayer,icon,curve,
  async disconnect({source,target,role,parent}){
   try{
    const board=state.board;
+   stage.focus({preventScroll:true});
    if(target.kind==='desk'&&!parent){
     // Keep this edit in the desk's own undo stack, including trimmed and split clips.
     const card=cards.get(target.id);
@@ -1059,7 +1090,7 @@ const wireTool=wirePicker({stage,layer:edgeLayer,icon,curve,
    await mutate(()=>request('/api/boards/'+board+'/disconnect','POST',{
     source:source.id,target:target.id,version:target.version,role,parent
    }));
-   if(state.board===board)toast('已断开连线');
+   if(state.board===board)toast('已断开连线，按 '+(/Mac/.test(navigator.platform)?'⌘Z':'Ctrl+Z')+' 撤销');
   }catch(error){toast(error.message);}
  }
 });
@@ -1118,6 +1149,7 @@ function positionWire(){
 function cancelWire(){wire=null;stage.classList.remove('wiring');wirePath?.remove();wirePath=null;}
 function startWire(n,event){
  wireTool.hide();
+ stage.focus({preventScroll:true});
  wire={source:n.id,x:n.x+geometry(n).w+35,y:n.y+(geometry(n).h+25)/2,pointer:event?.pointerId,startX:event?.clientX,startY:event?.clientY};
  stage.classList.add('wiring');choose(n.id);positionWire();
 }
@@ -1138,7 +1170,10 @@ async function finishWire(target,laneId){
     if(laneId&&!compatible)throw Error('请选择与素材类型相符的轨道');
     const track=compatible?selectedTrack:undefined;
     const result=await mutate(()=>request('/api/desks/'+target.id+'/inputs','POST',{source:src.id,revision:node.cut.revision,track}));
-    if(state.board===result.board){choose(result.id);cards.get(result.id)?.desk.selectSource(src.id,track);}
+    if(state.board===result.board){
+     choose(result.id);cards.get(result.id)?.desk.selectSource(src.id,track);
+     stage.focus({preventScroll:true});
+    }
   }
   catch(err){toast(err.message);}return;
  }
@@ -1286,6 +1321,12 @@ function copyNodes(nodes=state.nodes.filter(n=>selection.has(n.id))){
  return {entries:capture,x:Math.min(...nodes.map(n=>n.x)),y:Math.min(...nodes.map(n=>n.y))};
 }
 const canvasActions=installCanvasActions({stage,state,at,request,mutate,choose,copyNodes,selectCopies:ids=>setSelection(new Set(ids)),openNote,generate,createDesk,upload,pickFiles,openAudio,closeDrawer,toast});
+window.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||!(e.metaKey||e.ctrlKey))return;
+ const key=e.key.toLowerCase();
+ const action=key==='z'?(e.shiftKey?'redo':'undo'):key==='y'&&e.ctrlKey&&!e.shiftKey?'redo':null;
+ if(action&&!e.repeat&&canvasShortcut(action,e.target))e.preventDefault();
+});
 window.addEventListener('keydown',e=>{if(e.defaultPrevented||e.isComposing||document.querySelector('dialog[open],#projectMenu:not([hidden])')||e.target.closest('.deskPanel,input,textarea,select,[contenteditable],audio[controls],video[controls],#createMenu,#nodeComposer'))return;
  if(e.key==='Escape'){if(drag){endDrag({type:'escape'});return;}cancelWire();closeDrawer();choose('');}if(e.code==='Space'&&!e.target.closest('#empty button')){space=true;stage.classList.add('hand');e.preventDefault();}
  if(e.metaKey||e.ctrlKey||e.altKey)return;
@@ -1332,6 +1373,7 @@ if(!window.webkit?.messageHandlers?.workspaceFolders){
  });
 }
 if(window.webkit?.messageHandlers||desktop){
+ window.canvasShortcut=canvasShortcut;
  window.prepareStudioClose=async()=>{
   flushCameraSave();
   if(mutation)throw Error('操作正在保存，请稍后再关闭。');

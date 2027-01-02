@@ -7,6 +7,7 @@ import {videoPrompt,videoPromptBody} from './public/video-prompt.js';
 import {noteLimits} from './public/note-size.js';
 import {execFile,spawn,spawnSync} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
+import {canvasHistory} from './canvas-history.mjs';
 import {closeSync,createReadStream,createWriteStream,openSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {mkdir,mkdtemp,rm,readFile} from 'node:fs/promises';
@@ -111,7 +112,9 @@ function noteDimensions(data,kind){
 function list(id){return db.prepare('SELECT body FROM nodes WHERE board=? ORDER BY rowid').all(id).map(r=>readNode(r.body));}
 function all(){return db.prepare('SELECT body FROM nodes').all().map(r=>readNode(r.body));}
 function get(id){const r=db.prepare('SELECT body FROM nodes WHERE id=?').get(id);if(!r)fail('节点不存在',404);return readNode(r.body);}
+let history;
 function save(record){
+  history?.touch(record.id,record.board);
   record.version=(record.version||0)+1;
   db.prepare('INSERT INTO nodes VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body').run(record.id,record.board,JSON.stringify(record));
   return record;
@@ -378,6 +381,7 @@ function selectionTransaction(change){
   }catch(error){db.exec('ROLLBACK');throw error;}
 }
 function removeNodes(boardId, ids){
+  history.deleting(boardId,ids);
   const nodes=list(boardId);
   for(const n of nodes){
     const pending=['submitting','running'].includes(n.status);
@@ -531,6 +535,7 @@ let evaReady=eva.configured();
 let claudeReady=eva.claudeConfigured();
 const vibe=vibeStore(db,messages=>eva.vibeChat(messages,claudeReady));
 const optimizations=promptHistory(db,(data,history)=>eva.optimizePrompt(data,claudeReady,history),eva.claudeModels[0].id);
+history=canvasHistory({db,readNode,save,transaction:selectionTransaction,working:id=>work.has(id)});
 const keyMode=process.env.GRSAI_API_KEY?'environment':process.platform==='darwin'?'keychain':'manual';
 const localSpeech=Boolean(ffmpeg)&&process.platform==='darwin';
 const instance=randomUUID();
@@ -583,6 +588,9 @@ const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://127.0.0.1'), p=u.pathname,q=u.searchParams;
   const write=!['HEAD','GET'].includes(req.method);
   if(write && (req.headers['x-canvas-client']!=='1'||(req.headers.origin && ![...hosts].includes(req.headers.origin.replace(/^http:\/\//,'')))))fail('请求来源无效',403);
+  const client=req.headers['x-canvas-history'];
+  if(client!==undefined&&!/^[a-f0-9-]{36}$/.test(client))fail('画布窗口标识无效');
+  const edit=(label,change)=>history.record(client,label,change);
   if(p==='/api/runtime'&&req.method==='GET')return json(res,{...buildInfo,instance,restarting,busy:busy()});
   if(p==='/api/service/restart'&&req.method==='POST')return await restartService(res);
   if(write && p!=='/api/presence'){
@@ -637,11 +645,22 @@ const server=http.createServer(async(req,res)=>{
       claude:claudeReady,claudeKeyMode:eva.claudeKeyMode,claudeModels:eva.claudeModels,vibeModel:eva.vibeModel,localSpeech,workspaceFolders:process.platform==='darwin',projectFolders,defaultRoot,mjStyle:id?(mjDefaults.get(id)||null):null,visualPromptRule:id?(visualRule.get(id)?.suffix||''):'',models:grs.models,catalog:visibleCatalog(nodes),imageUpscale,trim:Boolean(ffmpeg),roughcut:id?cuts.draft(id):null});
   }
   const disconnectRoute=p.match(/^\/api\/boards\/([-\w]+)\/disconnect$/);
-  if(disconnectRoute&&req.method==='POST')return json(res,disconnect(board(disconnectRoute[1]),await read(req)));
+  if(disconnectRoute&&req.method==='POST'){
+    const data=await read(req);
+    return json(res,edit('断开连线',()=>disconnect(board(disconnectRoute[1]),data)));
+  }
+  const historyRoute=p.match(/^\/api\/boards\/([-\w]+)\/history$/);
+  if(historyRoute&&req.method==='POST'){
+    const {action,dirty}=await read(req);
+    return json(res,history.replay(client,board(historyRoute[1]),action,dirty));
+  }
   const selectionRoute=p.match(/^\/api\/boards\/([-\w]+)\/selection\/(move|delete|copy|paste|duplicate)$/);
   if(selectionRoute&&req.method==='POST'){
     const data=await read(req,8*1024*1024);
-    return json(res,changeSelection(board(selectionRoute[1]),selectionRoute[2],data));
+    const id=board(selectionRoute[1]),action=selectionRoute[2];
+    const label={move:'移动节点',delete:'删除节点',paste:'粘贴节点',duplicate:'复制节点'}[action];
+    if(!label)return json(res,changeSelection(id,action,data));
+    return json(res,edit(label,()=>changeSelection(id,action,data)));
   }
   const mjRoute=p.match(/^\/api\/boards\/([-\w]+)\/mj-style$/);
   if(req.method==='PUT'&&mjRoute){
@@ -665,14 +684,14 @@ const server=http.createServer(async(req,res)=>{
   }
   if(p==='/api/desks' && req.method==='POST'){
     const d=await read(req);
-    return json(res,await desks.create(board(d.board),d,noteDimensions(d,'desk')),201);
+    return json(res,await desks.create(board(d.board),d,noteDimensions(d,'desk'),fn=>edit('新建剪辑台',fn)),201);
   }
   const deskRoute=p.match(/^\/api\/desks\/([\w-]+)(?:\/(inputs|clip|export|jianying|preview|original-audio))?$/);
   if(deskRoute && req.method==='GET' && deskRoute[2]==='original-audio')return json(res,await desks.originalAudio(deskRoute[1]));
   if(deskRoute && write){
     const d=await read(req,512*1024),id=deskRoute[1],action=deskRoute[2];
     if(!action && req.method==='PUT')return json(res,await desks.save(id,d));
-    if(action==='inputs' && req.method==='POST')return json(res,await desks.connect(id,d));
+    if(action==='inputs' && req.method==='POST')return json(res,await desks.connect(id,d,fn=>edit('接入素材',fn)));
     if(action==='preview' && req.method==='POST')return json(res,await desks.preview(id,d.revision,d.cachedOnly===true));
     if(action==='jianying' && req.method==='POST'){
       const draft=await desks.toJianying(id,d.revision,{requestId:d.requestId,timelineName:d.timelineName,lookupOnly:d.lookupOnly===true});
@@ -868,6 +887,7 @@ const server=http.createServer(async(req,res)=>{
     });
     const rawBoards=db.prepare('SELECT * FROM boards ORDER BY rowid').all();
     const boards=await archive.decorateBoards(rawBoards,defaultRoot);
+    history.forget(id);
     return json(res,{deleted:id,removedPaths,preserveLocal,boards,nextBoard:boards[0]?.id||''});
   }
   if(boardRoute && req.method==='PATCH'){
@@ -934,7 +954,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='POST' && p==='/api/clipboard'){
     const d=await read(req),b=board(d.board),x=number(d.x),y=number(d.y);
-    const result=await importClipboard(mediaDir,(media,name,i)=>add(b,{...media,name,title:string(path.parse(name).name),x:x+(i%3)*395,y:y+Math.floor(i/3)*310}));
+    const result=await importClipboard(mediaDir,(media,name,i)=>edit('粘贴素材',()=>add(b,{...media,name,title:string(path.parse(name).name),x:x+(i%3)*395,y:y+Math.floor(i/3)*310})));
     return json(res,result);
   }
   if(!write && p==='/api/open-audio/sources'){
@@ -1048,11 +1068,11 @@ const server=http.createServer(async(req,res)=>{
     const media=await storeMedia(mediaDir,req,extOf(name));
     const duplicate=uploaded();
     if(duplicate){await rm(path.join(mediaDir,media.file));return json(res,duplicate);}
-    return json(res,add(b,{...media,importKey:token,title:string(q.get('title')||path.parse(name).name),name,x,y}),201);
+    return json(res,edit('导入素材',()=>add(b,{...media,importKey:token,title:string(q.get('title')||path.parse(name).name),name,x,y})),201);
   }
   if(req.method==='POST' && p==='/api/note'){
     const d=await read(req);
-    return json(res,add(d.board,{kind:'note',title:string(d.title)||'创作便签',text:String(d.text??'').slice(0,20000),...noteDimensions(d,'note'),x:d.x,y:d.y}),201);
+    return json(res,edit('新建文本节点',()=>add(d.board,{kind:'note',title:string(d.title)||'创作便签',text:String(d.text??'').slice(0,20000),...noteDimensions(d,'note'),x:d.x,y:d.y})),201);
   }
   if(req.method==='POST' && p==='/api/generators'){
     const d=await read(req),b=board(d.board),options={...d.config};
@@ -1060,7 +1080,7 @@ const server=http.createServer(async(req,res)=>{
     const cfg=config(options,{newNode:true});
     const inputs=d.inputs??[];
     resolvedInputs(b,cfg,inputs);
-    return json(res,add(b,{kind:'generator',title:string(d.title)||catalog[cfg.route].title||(cfg.route==='banana-upscale'?catalog[cfg.route].label:cfg.route==='music'?'音乐生成':cfg.route==='happywan'?'HappyWan 视频生成':cfg.route==='grs-happywan'?'HappyWan · GRS AI':'生成节点'),text:generatorText(cfg,d.text),config:cfg,inputs,x:d.x,y:d.y}),201);
+    return json(res,edit('新建生成节点',()=>add(b,{kind:'generator',title:string(d.title)||catalog[cfg.route].title||(cfg.route==='banana-upscale'?catalog[cfg.route].label:cfg.route==='music'?'音乐生成':cfg.route==='happywan'?'HappyWan 视频生成':cfg.route==='grs-happywan'?'HappyWan · GRS AI':'生成节点'),text:generatorText(cfg,d.text),config:cfg,inputs,x:d.x,y:d.y})),201);
   }
   const graph=p.match(/^\/api\/generators\/([\w-]+)(?:\/(inputs|run))?$/);
   if(graph){
@@ -1132,7 +1152,7 @@ const server=http.createServer(async(req,res)=>{
       const cfg=config(d.config??n.config),inputs=d.inputs??n.inputs;
       if(catalog[cfg.route].retired&&cfg.route!==n.config.route)fail('直连已停用，请选择 EVA 或 GRS AI');
       resolvedInputs(n.board,cfg,inputs,false,n.id);
-      return json(res,editNode(n,{title:string(d.title??n.title)||'生成节点',text:generatorText(cfg,d.text??n.text,catalog[n.config.route].kind),config:cfg,inputs}));
+      return json(res,edit('修改生成节点',()=>editNode(n,{title:string(d.title??n.title)||'生成节点',text:generatorText(cfg,d.text??n.text,catalog[n.config.route].kind),config:cfg,inputs})));
     }
     if(graph[2]==='inputs'&&['POST','DELETE'].includes(req.method)){
       const source=get(String(d.source)),kind=source.kind==='generator'?catalog[source.config.route].kind:source.kind;
@@ -1144,7 +1164,7 @@ const server=http.createServer(async(req,res)=>{
       if(req.method==='POST'&&kept.length===n.inputs.length)kept.push({source:source.id,role});
       else if(req.method==='POST')return json(res,n);
       resolvedInputs(n.board,n.config,kept,false,n.id);
-      return json(res,patch(n.id,{inputs:kept}));
+      return json(res,edit(req.method==='POST'?'连接节点':'断开连线',()=>patch(n.id,{inputs:kept})));
     }
   }
   if(req.method==='POST' && p==='/api/generate'){
@@ -1192,7 +1212,7 @@ const server=http.createServer(async(req,res)=>{
           const current=get(n.id),nodes=list(n.board),x=current.x+405;
           let y=current.y;
           while(nodes.some(i=>Math.abs(i.x-x)<355&&Math.abs(i.y-y)<275))y+=295;
-          return json(res,add(n.board,{...media,title:current.title+' · 音轨',parent:n.id,extractedAudio:true,x,y}),201);
+          return json(res,edit('提取音轨',()=>add(n.board,{...media,title:current.title+' · 音轨',parent:n.id,extractedAudio:true,x,y})),201);
         }catch(e){await rm(path.join(mediaDir,media.file),{force:true});throw e;}
       }finally{work.delete(n.id);}
     }
@@ -1200,7 +1220,7 @@ const server=http.createServer(async(req,res)=>{
       if(n.kind!=='video'||!n.file)fail('请选择视频');
       const d=await read(req),start=number(d.start),end=number(d.end);
       const media=await trimVideo(ffmpeg,mediaDir,n,start,end);
-      return json(res,add(n.board,{...media,title:n.title+' · 裁剪',parent:n.id,x:n.x+396,y:n.y,text:start+'–'+end+' 秒'}),201);
+      return json(res,edit('裁剪片段',()=>add(n.board,{...media,title:n.title+' · 裁剪',parent:n.id,x:n.x+396,y:n.y,text:start+'–'+end+' 秒'})),201);
     }
     if(!nodePath[2] && req.method==='PATCH'){
       const d=await read(req),current=get(n.id),attrs=noteDimensions(d,current.kind);
@@ -1208,10 +1228,10 @@ const server=http.createServer(async(req,res)=>{
       for(const k of ['x','y'])if(k in d)attrs[k]=number(d[k]);
       if('title' in d){attrs.title=string(d.title);if(!attrs.title)fail('请输入名称');}
       if('text' in d)attrs.text=current.kind==='generator'&&(current.config.route==='banana-upscale'||catalog[current.config.route]?.promptLimit)?generatorText(current.config,d.text):current.kind==='generator'&&catalog[current.config.route]?.kind==='video'?videoPrompt(d.text,20000):string(d.text,20000);
-      return json(res,editNode(current,attrs));
+      return json(res,edit('width' in attrs||'height' in attrs?'调整节点大小':'修改节点',()=>editNode(current,attrs)));
     }
     if(!nodePath[2] && req.method==='DELETE'){
-      selectionTransaction(()=>removeNodes(n.board,new Set([n.id])));
+      edit('删除节点',()=>selectionTransaction(()=>removeNodes(n.board,new Set([n.id]))));
       return json(res,{ok:true});
     }
   }

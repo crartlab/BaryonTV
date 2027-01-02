@@ -88,7 +88,7 @@ export function editDesks({mediaDir,ffmpeg,get,list,add,patch,boardTitle}){
     const originals=sounds.filter(c=>c?.audioOnly===true).length;
     if(rows.filter(l=>l.kind==='picture').reduce((n,l)=>n+l.clips.length,0)>300||originals>300||sounds.length-originals>100)fail('单台最多 300 个镜头、300 段分离原声和 100 段其他声音');
   }
-  async function create(board,data,dimensions={}){
+  async function create(board,data,dimensions={},commit=fn=>fn()){
     const cut=blank();
     if(!Array.isArray(data.sources??[]))fail('素材列表无效');
     for(const id of new Set(data.sources??[])){
@@ -98,9 +98,9 @@ export function editDesks({mediaDir,ffmpeg,get,list,add,patch,boardTitle}){
       bounds(cut);
     }
     for(const edge of inputs(cut))source(board,edge.source);
-    return add(board,{kind:'desk',title:String(data.title||'剪辑台').trim().slice(0,160)||'剪辑台',cut,inputs:inputs(cut),...dimensions,x:data.x,y:data.y});
+    return commit(()=>add(board,{kind:'desk',title:String(data.title||'剪辑台').trim().slice(0,160)||'剪辑台',cut,inputs:inputs(cut),...dimensions,x:data.x,y:data.y}));
   }
-  async function connect(id,data){
+  async function connect(id,data,commit=fn=>fn()){
     const n=current(id,data.revision);
     const track=data.track??defaultTrack(get(data.source));
     const row=timeline(n.cut).rows.find(l=>l.id===track);
@@ -112,7 +112,7 @@ export function editDesks({mediaDir,ffmpeg,get,list,add,patch,boardTitle}){
     const cut=placeClips(structuredClone(n.cut));
     lanes(cut).find(l=>l.id===track).clips.push(clip);cut.revision++;
     bounds(cut);
-    return patch(id,{cut,inputs:inputs(cut)});
+    return commit(()=>patch(id,{cut,inputs:inputs(cut)}));
   }
   async function save(id,data){
     const n=current(id,data.revision);

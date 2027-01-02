@@ -234,7 +234,7 @@ final class DesktopWorkspace: NSObject, NSApplicationDelegate, NSWindowDelegate,
             const el=document.activeElement;
             if(el?.matches('input:not([type=range]),textarea,[contenteditable=true]'))return false;
             const button=el?.closest('.deskPanel')?.querySelector('[data-action='+action+']');
-            if(!button)return false;
+            if(!button)return window.canvasShortcut?.(action) ?? false;
             button.click();return true;
             """, arguments: ["action":action], in: nil, in: .page) { result in
             if case .success(let handled) = result, handled as? Bool == true { return }

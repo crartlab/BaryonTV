@@ -12,7 +12,7 @@
 先识别本机系统、芯片、已有版本及安装位置。升级时沿用已安装的类型，旧版 Mac 合辑按实际使用的桌面版和网页版分别更新。
 首次安装时，Windows 10/11 x64 选 Windows 版（测试版），Apple 芯片 Mac 选 macOS 版。如果我指定用浏览器或侧栏，选网页版。系统不匹配时请停止并说明。
 确认下载文件和 SHA-256 校验表来自同一个版本，核对安装包，按随包说明完整解压。等工作保存、生成与导出结束后再切换，保留原有项目、画布、素材、历史记录、数据目录和 API Key 配置。
-启动新版，在「设置 → 本机服务」核对版本，验证画布和项目目录正常，并告诉我实际安装位置和打开方式。验证时不要提交付费生成任务。
+启动新版，在「设置 → 本机服务」核对版本与本次下载的发布标签一致，验证画布和项目目录正常，并告诉我实际安装位置和打开方式。验证时不要提交付费生成任务。
 ```
 
 Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安装请看[下载与安装](#下载与安装)。
@@ -31,17 +31,17 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 ## 下载与安装
 
-**[v1.2.91 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.91)**　·　[更新说明](docs/更新说明-v1.2.91.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
+**[v1.2.93 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.93)**　·　[更新说明](docs/更新说明-v1.2.93.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
 
-可从 v1.2.88 直接升级。现在可以选中任意一稿继续优化提示词。可灵 4.5 的两条线路均可使用多图参考，旧 A、L 节点再次保存或生成前需手动重选线路。
+可从 v1.2.91 直接升级。画布支持撤销与重做，剪错的连线可以按原顺序接回。视频提示词默认允许同期声和氛围音效。
 
 选一个版本，完整解压后按下表启动。要在浏览器或 Codex 侧栏使用，直接下载网页版即可。
 
 | 下载 | 适用环境 | 完整解压后启动 |
 | --- | --- | --- |
-| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.91/BaryonTV-1.2.91-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
-| [macOS 版 · 108 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.91/BaryonTV-1.2.91-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
-| [网页版 · 237 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.91/BaryonTV-1.2.91-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
+| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.93/BaryonTV-1.2.93-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
+| [macOS 版 · 108 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.93/BaryonTV-1.2.93-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
+| [网页版 · 237 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.93/BaryonTV-1.2.93-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
 
 三个包都内置 Node.js、Python、FFmpeg 和 FFprobe。网页版包含两个系统的运行环境，在本机浏览器中使用。macOS 应用使用本机签名，未经 Apple 公证。
 
@@ -49,11 +49,13 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 **旧版升级**　先保存工作，等生成和导出结束后退出旧版。Windows 请关闭旧服务窗口。保留原有项目文件夹、本机数据目录和密钥配置，解压到新目录后启动。刷新已打开的网页，在「设置 → 本机服务」核对版本。同一台电脑上的客户端和网页版默认共用项目数据。Mac 上若移动网页版目录，请同步更新 MCP 路径。GitHub 自动提供的 Source code 仅包含源码。
 
-## v1.2.91 更新亮点
+## v1.2.93 更新亮点
 
-- **在任意一稿上继续优化**　打开节点的「提示词优化」，从「优化记录」选中一稿，点「继续优化」。先手改再补充要求也可以。工作台只带入所选对话的原文、历次要求、快捷指令、回复和手改内容，生成的新稿单独保存。查看记录免费，发送时历史文字计入输入用量。[视频快捷指令和用法](docs/视频提示词优化快捷指令.md)
-- **可灵 4.5 支持 1–9 张参考图**　按 N 选择「视频生成 → 可灵 Kling 4.5」。在「输入连线」里调整顺序，按提示词上方的编号写「@图片1 的人物走进 @图片2 的房间」。固定开场时可切换为首帧或首尾帧，与普通参考图二选一。
-- **只保留 Preview 按秒和线路 J**　新节点默认线路 J。两条线路均支持 4–45 秒、480p 样片、1080p 正片和声音开关。原 A、L 节点的提示词、连线和历史输出都保留。再次保存或生成前，在「参数 → 线路」中手动选线并核对费用。升级不会自动提交任务。
+- **剪错连线，一步接回**　Mac 按 **⌘Z**，Windows 按 **Ctrl+Z**。比如剪断第 2 张参考图的连线，撤销后它仍排在第 2 位，输入用途也会恢复。需要重做时，按 **⇧⌘Z** 或 **Ctrl+Shift+Z**。Windows 也可按 **Ctrl+Y**。
+- **每张画布保留最近 10 步**　同一窗口里可以撤销新建、移动、调整大小、复制粘贴、删除和保存节点等操作。框选后一并移动或删除只算一步。「参数 → 输入连线」里的修改在保存前也可以撤销。
+- **视频提示词允许同期声和氛围音效**　默认首行继续禁止字幕和背景音乐。需要对白、脚步声或雨声时，开启模型的同步声音，再写明声音出现的时机。旧视频节点会更新默认语句并合并重复项，原有声音开关、手写描述和已生成的视频都会保留。
+
+撤销记录按窗口分开，刷新网页、关闭窗口或重启服务后清空。输入框和剪辑台分别保留自己的撤销记录。撤销不会取消或重发生成任务。
 
 ## 从第一张画布开始
 
@@ -99,7 +101,7 @@ codex mcp add zhongzi-tv -- "$PWD/runtime/arm64/python/bin/python3" -B -E -s "$P
 
 > 在重子工作台新建一张「夜班车」画布。把末班车进站、乘客上车、车窗倒影、街灯远去写成四个分镜，横向排列。每个分镜下方连接一个视频生成节点，先让我检查提示词，暂不提交生成。
 
-[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.91.txt) · [源码构建](docs/构建.md)
+[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.93.txt) · [源码构建](docs/构建.md)
 
 ---
 

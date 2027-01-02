@@ -8,6 +8,7 @@
     "open_audio.py",
     "configure-key.py",
     "server.mjs",
+    "canvas-history.mjs",
     "open-audio.mjs",
     "grs.mjs",
     "minimax-music.mjs",
