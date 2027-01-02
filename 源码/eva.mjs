@@ -1,7 +1,7 @@
 import {mjLines,V9,JM,isLocalMJ} from './public/mj-lines.js';
 import {execFile,spawnSync} from 'node:child_process';
 import {promisify} from 'node:util';
-import {stat,readFile} from 'node:fs/promises';
+import {stat,readFile,mkdtemp,rm} from 'node:fs/promises';
 import {Readable} from 'node:stream';
 import {setTimeout as sleep} from 'node:timers/promises';
 import path from 'node:path';
@@ -19,6 +19,7 @@ export {model as klingModel,lineJ as klingLineJ,lines as klingLines} from './eva
 const exec=promisify(execFile);
 const origin=kling.origin;
 const claudeOrigin='https://llm.eveapis.com';
+const ttsEndpoint='/senjix/v1/tts',ttsJobs='/senjix/v1/jobs';
 const musicTasks='/music/v1/tasks';
 const mj=mjLines[V9].endpoint, official='/v1/images/generations', suno='/senjix/suno/v1/tasks';
 export const bananaModel='gemini-nano-banana-3',bananaLimit=14;
@@ -86,7 +87,17 @@ export function resolveStyle(cfg,boardStyle,prompt){
   return {...cfg,...styleSettings(boardStyle)};
 }
 
+// Never use a preset as fallback when the performance sample is missing.
+function ttsSettings(d){
+  const maxSeconds=integer(d.maxSeconds??30,1,120,'配音时长上限');
+  const mode=choice(d.emotionMode??'reference',['reference','vector'],'情绪方式');
+  if(mode==='reference')return {maxSeconds,emotionMode:mode};
+  if(!Array.isArray(d.emotion)||d.emotion.length!==8||Array.from(d.emotion).some(x=>!Number.isFinite(x)||x<0||x>1.4))
+    throw Error('请填写八项情绪强度，每项 0–1.4');
+  return {maxSeconds,emotionMode:mode,emotion:[...d.emotion]};
+}
 export function settings(d){
+  if(d.route==='eva-indextts2')return ttsSettings(d);
   if(d.route==='eva-banana')return {
     thinkingLevel:choice(d.thinkingLevel??'minimal',['minimal','medium','high'],'思考强度'),
     background:choice(d.background??'auto',['auto','opaque','transparent'],'背景')
@@ -129,6 +140,16 @@ const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,200}$/.test(id);
 const continuation=cfg=>cfg.route==='midjourney'&&cfg.mjAction!=='imagine';
 export function validate(cfg,refs,submit){
   const media=refs.filter(r=>r.role!=='prompt');
+  if(cfg.route==='eva-indextts2'){
+    const {emotionMode}=ttsSettings(cfg);
+    if(submit&&!media.length)throw Error('请先接入一条授权的音色参考录音');
+    if(media.length>2)throw Error('最多接入音色、情绪各一条音频');
+    if(media.length===2&&emotionMode==='vector')throw Error('手动调节情绪时请断开第二条参考音频');
+    for(const {role,node} of media){
+      if(role!=='audio'||(node.file&&!['wav','mp3','m4a','ogg'].includes(extOf(node.file))))throw Error('配音参考支持 WAV、MP3、M4A 或 OGG');
+    }
+    return;
+  }
   if(cfg.route==='eva-banana'){
     if(media.length>bananaLimit)throw Error('EVA Nano Banana 3 最多接入 '+bananaLimit+' 张参考图');
     for(const {role,node} of media){
@@ -188,6 +209,13 @@ export function preflight(cfg,raw){
 export function requestBody(cfg,raw,imageStyleUrl){
   if(isLocalMJ(cfg))throw Error('个人订阅任务禁止转至 EVA');
   const prompt=raw.trim();
+  if(cfg.route==='eva-indextts2'){
+    if(cfg.model!=='indextts2-v1')throw Error('IndexTTS2 模型无效');
+    const {maxSeconds,emotion}=ttsSettings(cfg);
+    if(!prompt)throw Error('请输入朗读台词');
+    return {model:cfg.model,text:limited(prompt,2048,'台词'),format:'wav',maximum_seconds:maxSeconds,
+      ...(emotion?{emotion}:{}),emo_random:false};
+  }
   if(cfg.route==='eva-responses'){
     if(!prompt)throw Error('请输入文本，或连接一张提示词便签');
     return {model:cfg.model,input:prompt,stream:false};
@@ -330,7 +358,7 @@ export async function check(){
   const data=await request(await apiKey(),'/v1/models');
   if(!Array.isArray(data.data))throw Error('EVA 未返回模型列表');
   const ids=new Set(data.data.map(m=>m.id));
-  return {banana3:ids.has(bananaModel),midjourney:ids.has(V9),mjV9:ids.has(V9),suno:ids.has('suno-v6-music'),stems:ids.has('suno-v6-stems'),kling:ids.has(kling.model),klingLineJ:ids.has(kling.lineJ),
+  return {indexTTS2:ids.has('indextts2-v1'),banana3:ids.has(bananaModel),midjourney:ids.has(V9),mjV9:ids.has(V9),suno:ids.has('suno-v6-music'),stems:ids.has('suno-v6-stems'),kling:ids.has(kling.model),klingLineJ:ids.has(kling.lineJ),
     sol:ids.has('gpt-6.2-sol'),music3:ids.has('minimax-music-3'),happyNV:ids.has('happywan-nv'),happy:ids.has('happywan'),happyRequest:ids.has('happywan-request'),
     wanAC:ids.has('wan3-720p-ac'),h3:ids.has('h3-video'),h3Frames:ids.has('h3-video-frames'),
     magi:ids.has(magiModel),muse:ids.has(primary),museStable:ids.has(stable),muse720:ids.has(hd),museFlexible:ids.has(flexible)};
@@ -501,11 +529,38 @@ async function addVideoMedia(body,key,refs,folder,active,route,ffmpeg){
     }else (body[(flexibleLine||standard?'reference_':'')+role+'s']??=[]).push(url);
   }
 }
+// Same EVA chunk uploader as the multimedia routes. Keep signed URLs out of saved recipes.
+async function uploadVoice(key,node,folder,ffmpeg,active,label){
+  const file=localPath(folder,node);
+  if(['wav','mp3'].includes(extOf(file)))return kling.upload(key,file,request,active,label,'audio');
+  if(!ffmpeg)throw Error('请使用 WAV 或 MP3，转换其他音频需要 FFmpeg');
+  const dir=await mkdtemp(path.join(folder,'.voice-'));
+  try{
+    const wav=path.join(dir,'sample.wav');
+    await exec(ffmpeg,['-nostdin','-v','error','-i',file,'-map','0:a:0','-ar','24000','-ac','1','-c:a','pcm_s16le',wav],{timeout:60000})
+      .catch(()=>{throw Error('参考音频转换失败，请重新导入 WAV 或 MP3');});
+    return await kling.upload(key,wav,request,active,label,'audio');
+  }finally{await rm(dir,{recursive:true,force:true});}
+}
 export async function submit(n,refs,folder,ffmpeg,active,source){
   if(isLocalMJ(n.config))throw Error('个人订阅任务禁止转至 EVA');
   const cfg=n.config,input=refs.filter(r=>r.role!=='prompt');
   const banana=cfg.route==='eva-banana',image=banana||cfg.route==='midjourney';
   if(image||evaVideo.includes(cfg.route)||cfg.route==='muse'||cfg.route==='kling')validate(cfg,refs,true);
+  if(cfg.route==='eva-indextts2'){
+    validate(cfg,refs,true);
+    const body=requestBody(cfg,n.text);
+    const key=await apiKey();
+    try{
+      for(const [idx,{node}] of input.entries()){
+        active();
+        body[idx?'emo_ref_audio':'prompt_simple']=await uploadVoice(key,node,folder,ffmpeg,active,idx?'情绪参考':'音色参考');
+      }
+    }catch(error){error.notSubmitted=true;throw error;}
+    active();
+    const response=await request(key,ttsEndpoint,body,{runKey:n.runKey,active});
+    return {id:taskId(response),status:'running',progress:0};
+  }
   const key=await apiKey();
   if(cfg.route==='eva-responses'){
     if(input.length)throw Error('EVA Sol 仅接受文本输入');
@@ -576,7 +631,7 @@ export async function query(n){
   const image=n.kind==='image';
   const imagePath=n.config?.route==='eva-banana'?bananaTasks:n.config?.model===JM?official:mj;
   const music=n.config?.route==='eva-music';
-  const data=await request(await apiKey(),(video?kling.videos:image?imagePath:music?musicTasks:suno)+'/'+n.remote);
+  const data=await request(await apiKey(),(n.config?.route==='eva-indextts2'?ttsJobs:video?kling.videos:image?imagePath:music?musicTasks:suno)+'/'+n.remote);
   if(music){
     const url=data.audio_url??data.result?.audio_url??data.output?.audio_url;
     if(url&&(!data.status||finished(data)))return {id:n.remote,status:'succeeded',results:[{url,mime:'audio/mpeg',evaIndex:0}]};
@@ -589,6 +644,12 @@ export async function query(n){
     const reported=parseFloat(data.progress);
     const previous=image&&Number.isFinite(n.progress)?n.progress:0;
     return {id:n.remote,status:'running',progress:Math.min(99,Math.max(0,Number.isFinite(reported)?reported:previous))};
+  }
+  if(n.config?.route==='eva-indextts2'){
+    const wav=data.artifacts?.find(item=>item.key==='audio'&&item.content_url)||
+      data.artifacts?.find(item=>item.type==='audio'&&item.content_url);
+    if(!wav)throw Error('EVA 配音完成但没有音频，请按原任务号核对');
+    return {id:n.remote,status:'succeeded',results:[{url:wav.content_url,mime:'audio/wav',evaIndex:0}]};
   }
   if(video)return {id:n.remote,status:'succeeded',results:[kling.result(data,n.remote)]};
   const results=outputs(data,n.kind);

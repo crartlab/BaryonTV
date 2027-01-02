@@ -100,7 +100,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  function optimizationContext(cfg=values().config){
   const route=kindFor();
   if(!state.claudeModels?.length||route.retired||route.noPrompt||route.defaultPrompt||text.hidden||text.readOnly||
-     cfg.route==='suno-extend'||cfg.route==='speech'||(cfg.route==='midjourney'&&!form.elements.model.value))return null;
+     cfg.route==='suno-extend'||cfg.route==='speech'||cfg.route==='eva-indextts2'||(cfg.route==='midjourney'&&!form.elements.model.value))return null;
   const target=cfg.route==='midjourney'?'midjourney':route.kind==='note'?'text':route.kind==='audio'?'music':route.kind;
   const limit=target==='video'?(route.promptLimit??12000):target==='midjourney'?(route.lines?.[cfg.model]?.limit??5000):text.maxLength;
   return {key:cfg.route+'|'+cfg.model+'|'+limit,label:q('.editorModel').textContent,target,limit,duration:cfg.duration,muted:cfg.audio===false,linked:edges.some(e=>e.role==='prompt')};
@@ -123,7 +123,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
     const src=boardNodes.find(n=>n.id===e.source);
     const valid=src?inputRoles(src,route,state.catalog):[];
     const opts=valid.includes(e.role)?valid:[e.role,...valid];
-    return '<div class="edgeRow"><span>'+safe(src?.title||'已移除')+'</span><select aria-label="输入用途" data-index="'+i+'">'+opts.map(role=>'<option value="'+role+'" '+(role===e.role?'selected':'')+'>'+roles[role]+(valid.includes(role)?'':'（不兼容）')+'</option>').join('')+'</select><button class="action" aria-label="提前该输入" data-up="'+i+'" type="button" '+(i===0?'disabled':'')+'>↑</button><button class="action" aria-label="断开该连线" type="button" data-cut="'+i+'">断开</button></div>';
+    return '<div class="edgeRow"><span>'+safe(src?.title||'已移除')+'</span><select aria-label="输入用途" data-index="'+i+'">'+opts.map(role=>'<option value="'+role+'" '+(role===e.role?'selected':'')+'>'+(form.elements.route.value==='eva-indextts2'&&role==='audio'?(edges.slice(0,i).some(t=>t.role==='audio')?'情绪参考':'音色参考'):roles[role])+(valid.includes(role)?'':'（不兼容）')+'</option>').join('')+'</select><button class="action" aria-label="提前该输入" data-up="'+i+'" type="button" '+(i===0?'disabled':'')+'>↑</button><button class="action" aria-label="断开该连线" type="button" data-cut="'+i+'">断开</button></div>';
   }).join('')||'<p class="muted">可从素材右侧接点拖线，也可在下方选择素材。</p>';
   const previous=q('.source').value;
   const sources=(route.singleImage&&edges.length)||(form.elements.route.value==='stitch'&&edges.length>=route.image)?[]:boardNodes.filter(n=>n.id!==node.id&&(!n.status||n.status==='ready')&&availableRoles(n,route,state.catalog,edges).length);
@@ -230,9 +230,10 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
    if(!src)return '';
    const ref=(form.elements.route.value==='muse'||kindFor().exclusiveFrames)&&{image:'@图片',video:'@视频',audio:'@音频'}[edge.role];
    counts[edge.role]=(counts[edge.role]||0)+1;
-   const name=(ref?ref+counts[edge.role]:roles[edge.role])+' · '+src.title;
+   const voice=form.elements.route.value==='eva-indextts2'&&edge.role==='audio';
+   const name=(voice?(counts.audio===1?'音色':'情绪'):ref?ref+counts[edge.role]:roles[edge.role])+' · '+src.title;
    const thumb=src.file&&['image','video'].includes(src.kind)?'<img alt="" decoding="async" src="'+smallPreview(src)+'">':'';
-   return '<span class="referenceChip" title="'+safe(name)+'">'+thumb+'<span>'+safe(kindFor().exclusiveFrames?name:src.title)+'</span></span>';
+   return '<span class="referenceChip" title="'+safe(name)+'">'+thumb+'<span>'+safe(voice||kindFor().exclusiveFrames?name:src.title)+'</span></span>';
   }).join('');
   if(strip.innerHTML!==html)strip.innerHTML=html;
   strip.hidden=!html;

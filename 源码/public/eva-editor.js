@@ -30,6 +30,13 @@ export const evaEditor={
     Object.entries(options).map(([key,value])=>'<option value="'+key+'" '+(key===selected?'selected':'')+'>'+value+'</option>').join('')+'</select></label>';
   const number=(name,label,min,max,def,step=1)=>'<label>'+label+'<input name="'+name+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+safe(String(v[name]??def))+'" '+(def===''?'placeholder="随机"':'required')+'></label>';
   const title='<label>曲名（可选）<input name="songTitle" maxlength="100" value="'+safe(v.songTitle||'')+'"></label>';
+  if(route==='eva-indextts2'){
+   const levels=['高兴','愤怒','悲伤','恐惧','厌恶','低落','惊讶','平静'];
+   return number('maxSeconds','时长上限（秒）',1,120,30)+
+    select('emotionMode','情绪方式',{reference:'跟随录音',vector:'八维手调'},v.emotionMode||'reference')+
+    '<div class="voiceLevels" hidden>'+levels.map((label,i)=>number('mood'+i,label,0,1.4,v.emotion?.[i]??0,0.01)).join('')+'</div>'+
+    '<p class="videoPrice">第一条音频定音色。跟随录音时可再接一条音频定情绪。拖线顺序决定用途，可用 ↑ 调整。只接入有使用权的录音。运行时上传至 EVA，输出 WAV。¥0.005/秒，每条最低 ¥0.05。</p>';
+  }
   if(route==='eva-responses')return '<p class="videoPrice">每百万 Token 输入约 ¥0.42，输出约 ¥2.10。图片输入请选 GRS AI 的 Responses 接口。</p>';
   if(route==='eva-music')return select('musicMode','音乐类型',{instrumental:'纯音乐（尽量无人声）',auto:'歌曲 · 自动作词'},v.musicMode??'instrumental')+
     '<p class="videoPrice">每次 1 首，约 ¥0.35。仅使用文字描述，纯音乐仍可能含人声。自填歌词请选择 Suno。</p>';
@@ -60,6 +67,12 @@ export const evaEditor={
   return '';
  },
  normalize(cfg,route){
+  if(cfg.route==='eva-indextts2'){
+   cfg.maxSeconds=Number(cfg.maxSeconds);
+   const values=Array.from({length:8},(_,i)=>{const v=Number(cfg['mood'+i]);delete cfg['mood'+i];return v;});
+   if(cfg.emotionMode==='vector')cfg.emotion=values;
+   return;
+  }
   if(cfg.route==='eva-happywan'||cfg.route==='eva-magi')cfg.audio=cfg.audio==='true';
   if(cfg.route==='kling')cfg.audio=cfg.audio==='true';
   if(cfg.route==='midjourney'){
@@ -260,6 +273,21 @@ export const evaEditor={
     if(prompt.length>line.limit){help='提示词超过 '+line.limit+' 个 UTF-16 单元，请缩短。';ready=false;}
     if(!prompt)ready=false;
    }
+  }else if(cfg.route==='eva-indextts2'){
+   form.querySelector('.editorModel').textContent='IndexTTS2 · EVA 克隆配音';
+   const vector=cfg.emotionMode==='vector',levels=form.querySelector('.voiceLevels');
+   levels.hidden=!vector;
+   for(const field of levels.querySelectorAll('input'))field.disabled=!vector;
+   text.placeholder='只填要念的台词。将原声接到第一条音频输入。';
+   const samples=edges.filter(e=>e.role==='audio').length;
+   const lines=edges.filter(e=>e.role==='prompt').map(e=>state.nodes.find(n=>n.id===e.source)?.text);
+   const count=Array.from([...lines,text.value].filter(Boolean).join('\n\n').trim()).length;
+   help=samples<1?'请接入音色参考音频':samples>2?'最多接两条参考音频':
+    vector&&samples>1?'手动调节情绪时请断开第二条音频':count>2048?'台词超过 2048 字，请分段':!count?'请填写台词或接入便签':'';
+   ready=!help&&Number.isInteger(cfg.maxSeconds)&&cfg.maxSeconds>=1&&cfg.maxSeconds<=120;
+   summary.textContent=(help||((samples===2?'音色＋情绪':vector?'八维手调':'跟随原声')+' · '+count+' 字'))+' · ¥0.005/秒，最低 ¥0.05';
+   if(!help)help='仅在生成时上传参考音频至 EVA。输出 WAV，时长上限 '+cfg.maxSeconds+' 秒。';
+   btn.textContent='生成配音 ↗';
   }else if(cfg.route==='eva-responses'){
    form.querySelector('.editorModel').textContent='GPT-6.2 Sol · EVA';
    text.placeholder='输入文字，或连接提示词便签。';

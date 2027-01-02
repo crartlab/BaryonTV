@@ -84,7 +84,6 @@ export function installCanvasActions({stage,state,at,request,mutate,choose,copyN
   menu.querySelector('.menuHeading span').textContent=source?'连接到新节点':'添加节点';
   menu.querySelector('.menuHeading kbd').hidden=Boolean(source);
   for(const button of menu.querySelectorAll('[data-create]'))button.hidden=Boolean(routes&&!routes.includes(button.dataset.create));
-  menu.querySelector('[data-create="speech"]').disabled=!state.localSpeech;
   for(const [button,panel] of categories)button.hidden=!panel.querySelector('[data-create]:not([hidden])');
   for(const group of root.querySelectorAll('.quickTools,.addAssets'))group.hidden=!group.querySelector('[data-create]:not([hidden])');
   const left=Math.max(8,Math.min(p.x+3,stage.clientWidth-menu.offsetWidth-8));

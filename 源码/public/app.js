@@ -206,7 +206,7 @@ function nodeHTML(n,visual){
   const excerpt=stitch?(n.inputs.length<2?'接入两张或更多图片':stitchLabel(cfg)):(cfg.route==='kling'||cfg.route==='eva-magi'||(cfg.route==='muse'&&state.catalog.muse.lines[cfg.model]?.frames))&&!videoPromptBody(n.text)?
    (n.inputs.some(e=>e.role==='prompt')?'使用已连接的提示词便签':n.inputs.some(e=>e.role==='lastFrame')?(cfg.route==='kling'&&!n.inputs.some(e=>e.role==='firstFrame')?'请补充首帧或调整图片用途':'由首帧自然过渡到尾帧'):n.inputs.some(e=>e.role==='firstFrame')?'按首帧自然运动':klingLine?.referenceImages?'填写镜头提示词，可接入 1–9 张参考图':'填写提示词，或接入首帧图片'):
    cfg.route==='suno-separate'?'连接歌曲，分别输出人声与伴奏':action?'沿用所接图片的原任务参数':state.catalog[cfg.route]?.kind==='video'?videoPromptBody(n.text):n.text;
-  const model=cfg.model==='auto'||['eva-happywan','eva-magi','eva-banana'].includes(cfg.route)?state.catalog[cfg.route].label:cfg.route==='muse'?(state.catalog.muse.lines[cfg.model]?.label??cfg.model)+' · EVA':cfg.route==='kling'?'Kling '+(klingLine?.label??'4.5 · 请选择线路')+' · EVA':cfg.route==='midjourney'?(mjName(cfg)+(action?' · 续作':'')):cfg.route.startsWith('suno')?'Suno v6':cfg.route==='banana-upscale'?state.catalog[cfg.route].label:cfg.model==='wan-3.0'?'Wan 3.0':cfg.model;
+  const model=cfg.route==='eva-indextts2'?'IndexTTS2 · EVA':cfg.model==='auto'||['eva-happywan','eva-magi','eva-banana'].includes(cfg.route)?state.catalog[cfg.route].label:cfg.route==='muse'?(state.catalog.muse.lines[cfg.model]?.label??cfg.model)+' · EVA':cfg.route==='kling'?'Kling '+(klingLine?.label??'4.5 · 请选择线路')+' · EVA':cfg.route==='midjourney'?(mjName(cfg)+(action?' · 续作':'')):cfg.route.startsWith('suno')?'Suno v6':cfg.route==='banana-upscale'?state.catalog[cfg.route].label:cfg.model==='wan-3.0'?'Wan 3.0':cfg.model;
   content='<div class="recipeBody"><div class="recipeOverview">'+frame+'<div class="recipeCopy"><div class="recipeModel">'+icon(stitch?'stitch':'spark')+'<strong>'+safe(model)+'</strong></div><p>'+safe(excerpt||'填写提示词，或连接文本节点')+'</p></div></div><div class="recipeStrip"><span class="recipeInputs">'+n.inputs.length+' 条输入</span><button type="button" data-mode="prompt">'+(stitch?'拼图':'提示词')+'</button><button type="button" data-mode="params">'+(stitch?'输入顺序':'参数')+'</button><small>'+safe(stitch?((cfg.ratio==='auto'?'直拼':cfg.ratio||'16:9')+' · PNG'):[cfg.route==='midjourney'&&!action&&cfg.speed,adaptiveFrames||cfg.ratio==='adaptive'?'自适应':cfg.ratio,cfg.resolution,cfg.duration===-1?'跟随原片':cfg.duration&&cfg.duration+' 秒'].filter(Boolean).join(' · '))+'</small></div></div>';
  }else if(n.kind==='note'&&!pending&&n.status!=='failed'){
   content='<p class="noteCopy">'+safe(n.text||'双击编辑文本')+'</p>'+
@@ -1213,7 +1213,7 @@ window.addEventListener('pointerup',e=>{
  if(card){finishWire(item(card.dataset.id),target.closest('[data-lane]')?.dataset.lane);return;}
  const source=item(wire.source);cancelWire();
  if(source&&target?.closest('#stage')&&!target.closest('.card,.dock,#nodeComposer,#createMenu,button,canvas')){
-  const candidates=['wan-auto','h3-auto','eva-happywan','grs-happywan','muse','kling','eva-magi','banana','eva-banana','banana-upscale','stitch','speech','eva-music','midjourney','suno','suno-extend','suno-separate'].filter(route=>state.catalog[route]);
+  const candidates=['wan-auto','h3-auto','eva-happywan','grs-happywan','muse','kling','eva-magi','banana','eva-banana','banana-upscale','stitch','eva-indextts2','eva-music','midjourney','suno','suno-extend','suno-separate'].filter(route=>state.catalog[route]);
   const routes=candidates.filter(route=>inputRoles(source,state.catalog[route],state.catalog).length);
   if(source.file&&['video','image','audio'].includes(source.kind))routes.push('desk');
   canvasActions.fromWire(e,source.id,routes);
@@ -1244,7 +1244,7 @@ async function generate(ref='',route='wan-auto',anchor=null,openPrompt=false){
  if(!anchor)while(state.nodes.some(n=>Math.abs(n.x-pos.x)<355&&Math.abs(n.y-pos.y)<275))pos.y+=295;
  creatingNode=true;
  try{
-   const title=anchor||openPrompt?({wan:'视频生成',banana:'图像生成',speech:'音频生成',music:'音乐生成'})[route]:undefined;
+   const title=anchor||openPrompt?({wan:'视频生成',banana:'图像生成',music:'音乐生成'})[route]:undefined;
    const config={route,...state.catalog[route].defaults};
    if(route==='wan-auto'&&state.eva&&!state.grs)config.resolution='720p';
    if(batch&&[3,4,6].includes(images.length))config.layout='grid'+images.length;

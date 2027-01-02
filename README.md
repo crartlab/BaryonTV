@@ -31,17 +31,17 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 ## 下载与安装
 
-**[v1.2.93 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.93)**　·　[更新说明](docs/更新说明-v1.2.93.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
+**[v1.2.95 发布页](https://github.com/crartlab/BaryonTV/releases/tag/v1.2.95)**　·　[更新说明](docs/更新说明-v1.2.95.txt)　·　[SHA-256 校验值](docs/SHA256SUMS.txt)
 
-可从 v1.2.91 直接升级。画布支持撤销与重做，剪错的连线可以按原顺序接回。视频提示词默认允许同期声和氛围音效。
+可从 v1.2.93 直接升级。新建配音节点默认使用 EVA IndexTTS2。旧项目中的本机配音节点继续使用系统语音。
 
 选一个版本，完整解压后按下表启动。要在浏览器或 Codex 侧栏使用，直接下载网页版即可。
 
 | 下载 | 适用环境 | 完整解压后启动 |
 | --- | --- | --- |
-| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.93/BaryonTV-1.2.93-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
-| [macOS 版 · 108 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.93/BaryonTV-1.2.93-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
-| [网页版 · 237 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.93/BaryonTV-1.2.93-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
+| [Windows 版 · 125 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.95/BaryonTV-1.2.95-Windows-x64.zip) | Windows 10 / 11 x64 · 测试版 | 双击 `BaryonTV.cmd`，优先使用 Edge 独立窗口 |
+| [macOS 版 · 108 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.95/BaryonTV-1.2.95-macOS-arm64.zip) | Apple 芯片 · macOS 14 及以上 | 将「重子工作台.app」移入「应用程序」并打开 |
+| [网页版 · 237 MiB](https://github.com/crartlab/BaryonTV/releases/download/v1.2.95/BaryonTV-1.2.95-Web.zip) | Apple 芯片 Mac 和 Windows x64 | Mac 双击「启动重子工作台.command」，Windows 双击 `Start-BaryonTV.cmd` |
 
 三个包都内置 Node.js、Python、FFmpeg 和 FFprobe。网页版包含两个系统的运行环境，在本机浏览器中使用。macOS 应用使用本机签名，未经 Apple 公证。
 
@@ -49,13 +49,13 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 
 **旧版升级**　先保存工作，等生成和导出结束后退出旧版。Windows 请关闭旧服务窗口。保留原有项目文件夹、本机数据目录和密钥配置，解压到新目录后启动。刷新已打开的网页，在「设置 → 本机服务」核对版本。同一台电脑上的客户端和网页版默认共用项目数据。Mac 上若移动网页版目录，请同步更新 MCP 路径。GitHub 自动提供的 Source code 仅包含源码。
 
-## v1.2.93 更新亮点
+## v1.2.95 更新亮点
 
-- **剪错连线，一步接回**　Mac 按 **⌘Z**，Windows 按 **Ctrl+Z**。比如剪断第 2 张参考图的连线，撤销后它仍排在第 2 位，输入用途也会恢复。需要重做时，按 **⇧⌘Z** 或 **Ctrl+Shift+Z**。Windows 也可按 **Ctrl+Y**。
-- **每张画布保留最近 10 步**　同一窗口里可以撤销新建、移动、调整大小、复制粘贴、删除和保存节点等操作。框选后一并移动或删除只算一步。「参数 → 输入连线」里的修改在保存前也可以撤销。
-- **视频提示词允许同期声和氛围音效**　默认首行继续禁止字幕和背景音乐。需要对白、脚步声或雨声时，开启模型的同步声音，再写明声音出现的时机。旧视频节点会更新默认语句并合并重复项，原有声音开关、手写描述和已生成的视频都会保留。
+- **用录音给角色配音**　配置 EVA Key，导入有权使用的单人录音。从录音节点右侧拖线到画布空白处，选「音频生成 → IndexTTS2 克隆配音」，录音会自动接为音色参考。填入台词或连上文本便签，点击「生成配音」，完成后就能在画布上试听 WAV 或接入剪辑台。
+- **保留音色，调整语气**　第二段录音可用来参考情绪。只接一段音色录音时，也可以在「参数 → 情绪方式」中选「八维手调」，分别调整高兴、愤怒、悲伤、恐惧、厌恶、低落、惊讶和平静。
+- **保留旧项目的配音设置**　新建配音节点默认使用 EVA IndexTTS2。原有节点和音频不变。Mac 上仍可在「参数 → 接口」切回「本机配音 · 普通话」。「人声伴奏分离」入口保留。
 
-撤销记录按窗口分开，刷新网页、关闭窗口或重启服务后清空。输入框和剪辑台分别保留自己的撤销记录。撤销不会取消或重发生成任务。
+只有点击「生成配音」提交任务时，工作台才会将台词和参考录音发给 EVA。工作台参考价为每秒 ¥0.005，每条最低 ¥0.05，实际费用以 EVA 账单为准。
 
 ## 从第一张画布开始
 
@@ -65,6 +65,8 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 4. **剪片子**　把选中的视频、音乐和原声接入剪辑台。可以解除音画关联、吸附剪点、预览和导出 MP4，在 Mac 上也可将同一画布的不同剪辑台导入同一个剪映草稿中的不同时间线。
 
 无需配置在线模型就能先试本地流程。拖入三张图，按住 Shift 依次选中，点「拼图」，选择三宫格并导出 PNG。
+
+**撤销与重做**　剪错连线时，Mac 按 **⌘Z**，Windows 按 **Ctrl+Z**，可恢复连线和输入顺序。重做按 **⇧⌘Z** 或 **Ctrl+Shift+Z**。每个窗口按画布保留最近 10 步，刷新或关闭后清空。撤销不会取消或重发生成任务。
 
 ## 在画布里讨论和改稿
 
@@ -86,6 +88,7 @@ Windows 版和 Windows 上的网页启动方式目前均为测试版。手动安
 Mac 通过「设置」配置模型服务，密钥可保存在 macOS 登录钥匙串。Windows 请按使用说明设置用户环境变量。画布、项目素材和剪辑在本机管理。调用在线模型时，提示词和所需参考素材会发往所选服务商。
 
 - 图像可用 Nano Banana 3、Midjourney 等。视频可用可灵 4.5、HappyWan、Wan 3.0、MiniMax H3、Muse 2 和 MAGI 2.5 等。
+- 配音支持 EVA IndexTTS2，可接入 WAV、MP3、M4A 或 OGG 参考录音。台词合计最多 2048 字，时长上限默认 30 秒，可调至 1–120 秒。
 - 音乐支持 Suno 和 MiniMax Music 3。文本可用 GPT-6.2 Sol 等。
 - 自动比价使用版本内置价表，实际费用以服务商账单为准。若素材有平台限制，先在「参数 → 接口」指定平台。
 
@@ -101,7 +104,7 @@ codex mcp add zhongzi-tv -- "$PWD/runtime/arm64/python/bin/python3" -B -E -s "$P
 
 > 在重子工作台新建一张「夜班车」画布。把末班车进站、乘客上车、车窗倒影、街灯远去写成四个分镜，横向排列。每个分镜下方连接一个视频生成节点，先让我检查提示词，暂不提交生成。
 
-[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.93.txt) · [源码构建](docs/构建.md)
+[操作手册与接口说明](源码/README.md) · [工作台 Skill](使用技能/zhongzi-workbench/SKILL.md) · [版本更新说明](docs/更新说明-v1.2.95.txt) · [源码构建](docs/构建.md)
 
 ---
 

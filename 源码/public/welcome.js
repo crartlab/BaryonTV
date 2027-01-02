@@ -98,7 +98,7 @@ export function installWelcome({state,request,update,onEnter}){
     check.disabled=true;p.feedback.textContent='正在查询模型列表…';
     try{
      const m=await request('/api/settings/eva-check','POST',{});
-     p.feedback.textContent=[['Nano Banana 3',m.banana3],['MAGI 2.5 按次',m.magi],['Muse 2 多分辨率',m.museFlexible],['Muse V2 1080p',m.muse],['Muse V2 720p',m.muse720],['Kling 4.5 Preview 按秒',m.kling],['Kling 4.5 Preview 线路 J',m.klingLineJ],['HappyWan NV',m.happyNV],['HappyWan 按秒',m.happy],['HappyWan 按条',m.happyRequest],['Wan AC',m.wanAC],['H3',m.h3],['H3 帧控制',m.h3Frames],['Muse 2 L',m.museStable],['MJ V9',m.mjV9],['GPT-6.2 Sol',m.sol],['MiniMax Music 3',m.music3],['Suno v6',m.suno],['Suno 分轨',m.stems]].map(([name,ok])=>name+(ok?' 已列出':' 未列出')).join(' · ');
+     p.feedback.textContent=[['Nano Banana 3',m.banana3],['MAGI 2.5 按次',m.magi],['Muse 2 多分辨率',m.museFlexible],['Muse V2 1080p',m.muse],['Muse V2 720p',m.muse720],['Kling 4.5 Preview 按秒',m.kling],['Kling 4.5 Preview 线路 J',m.klingLineJ],['HappyWan NV',m.happyNV],['HappyWan 按秒',m.happy],['HappyWan 按条',m.happyRequest],['Wan AC',m.wanAC],['H3',m.h3],['H3 帧控制',m.h3Frames],['Muse 2 L',m.museStable],['MJ V9',m.mjV9],['GPT-6.2 Sol',m.sol],['IndexTTS2 克隆配音',m.indexTTS2],['MiniMax Music 3',m.music3],['Suno v6',m.suno],['Suno 分轨',m.stems]].map(([name,ok])=>name+(ok?' 已列出':' 未列出')).join(' · ');
     }catch(err){p.feedback.textContent=err.message;}
     finally{check.disabled=false;}
    };

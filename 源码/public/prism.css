@@ -190,3 +190,7 @@ header{border-color:#20242b}
 
 #nodeComposer .mjLineInfo{grid-column:1/-1;grid-row:1;margin:0;padding:7px 10px;color:#b6cbe3;background:#101d2d;border:1px solid #293e56;border-radius:8px;font-size:12px;line-height:1.55}
 #nodeComposer .parameters:has(.mjLineInfo)>[hidden]{display:none}
+
+#nodeComposer .parameters .voiceLevels:not([hidden]){grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));gap:10px}
+#nodeComposer .parameters .voiceLevels[hidden]{display:none}
+#nodeComposer .voiceLevels label,#nodeComposer .voiceLevels input{min-width:0;width:100%}

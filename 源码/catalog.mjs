@@ -55,6 +55,7 @@ export const catalog={
  'suno-separate':{label:'Suno v6 · EVA 人声伴奏分离',title:'人声伴奏分离',kind:'audio',provider:'eva',models:['suno-v6-music'],audio:1,noPrompt:true},
  'eva-music':{label:'MiniMax Music 3 · EVA',title:'MiniMax 音乐生成',kind:'audio',provider:'eva',models:['minimax-music-3']},
  music:{retired:true,label:'MiniMax · 官方音乐生成',kind:'audio',provider:'minimax-music',models:['music-3.0','music-2.6']},
+ 'eva-indextts2':{label:'IndexTTS2 · EVA 克隆配音',title:'IndexTTS2 克隆配音',kind:'audio',provider:'eva',models:['indextts2-v1'],audio:2},
  speech:{label:'本机配音 · 普通话',kind:'audio',local:true,models:['系统语音 · 婷婷']},
  chat:{...text,label:'Chat Completions · 对话',models:['gemini-3.1-pro']},
  'eva-responses':{label:'GPT-6.2 Sol · EVA 纯文本',kind:'note',provider:'eva',models:['gpt-6.2-sol']},
