@@ -80,7 +80,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
     <select class="stitchFit" aria-label="格内图片显示方式"><option value="contain">完整显示</option><option value="cover">铺满裁切</option></select>
     <span class="stitchTip">不补底，保留透明</span>
    </div>
-   <div class="stitchView" aria-label="拼接预览"></div></div><div class="referenceStrip" aria-label="已接入素材" hidden></div><textarea name="text" aria-label="提示词" maxlength="12000" rows="3" placeholder="描述这个镜头，或接入一张提示词便签"></textarea>
+   <div class="stitchView" aria-label="拼接预览"></div></div><div class="referenceStrip" aria-label="已接入素材" hidden></div><div class="audioTools" role="group" aria-label="声音选项" hidden></div><textarea name="text" aria-label="提示词" maxlength="12000" rows="3" placeholder="描述这个镜头，或接入一张提示词便签"></textarea>
    <details class="cinemaDirection" hidden><summary>摄影指导 <span class="cinemaChoice"></span></summary>
    <div class="cinemaMode"><label>应用方式<select class="cinemaSelect" aria-label="摄影指导应用方式"><option value="auto">自动匹配</option><option value="manual">手动多选</option><option value="off">使用原词</option></select></label><button type="button" class="toggleCinemaChecks" hidden>全选</button></div>
    <div class="cinemaChecks" role="group" aria-label="选择摄影指导" hidden>${cinemaSkills.map(skill=>'<label title="'+safe(skill.guide)+'"><input type="checkbox" value="'+skill.id+'">'+safe(skill.name)+'</label>').join('')}</div>
@@ -100,7 +100,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  function optimizationContext(cfg=values().config){
   const route=kindFor();
   if(!state.claudeModels?.length||route.retired||route.noPrompt||route.defaultPrompt||text.hidden||text.readOnly||
-     cfg.route==='suno-extend'||cfg.route==='speech'||cfg.route==='eva-indextts2'||(cfg.route==='midjourney'&&!form.elements.model.value))return null;
+     cfg.route==='suno-extend'||cfg.route==='speech'||cfg.route==='eva-indextts2'||cfg.route==='eva-seed-audio'||(cfg.route==='midjourney'&&!form.elements.model.value))return null;
   const target=cfg.route==='midjourney'?'midjourney':route.kind==='note'?'text':route.kind==='audio'?'music':route.kind;
   const limit=target==='video'?(route.promptLimit??12000):target==='midjourney'?(route.lines?.[cfg.model]?.limit??5000):text.maxLength;
   return {key:cfg.route+'|'+cfg.model+'|'+limit,label:q('.editorModel').textContent,target,limit,duration:cfg.duration,muted:cfg.audio===false,linked:edges.some(e=>e.role==='prompt')};
@@ -228,12 +228,13 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   const html=edges.map(edge=>{
    const src=state.nodes.find(n=>n.id===edge.source);
    if(!src)return '';
-   const ref=(form.elements.route.value==='muse'||kindFor().exclusiveFrames)&&{image:'@图片',video:'@视频',audio:'@音频'}[edge.role];
+   const seedVoice=form.elements.route.value==='eva-seed-audio'&&edge.role==='audio';
+   const ref=(seedVoice||form.elements.route.value==='muse'||kindFor().exclusiveFrames)&&{image:'@图片',video:'@视频',audio:'@音频'}[edge.role];
    counts[edge.role]=(counts[edge.role]||0)+1;
    const voice=form.elements.route.value==='eva-indextts2'&&edge.role==='audio';
    const name=(voice?(counts.audio===1?'音色':'情绪'):ref?ref+counts[edge.role]:roles[edge.role])+' · '+src.title;
    const thumb=src.file&&['image','video'].includes(src.kind)?'<img alt="" decoding="async" src="'+smallPreview(src)+'">':'';
-   return '<span class="referenceChip" title="'+safe(name)+'">'+thumb+'<span>'+safe(voice||kindFor().exclusiveFrames?name:src.title)+'</span></span>';
+   return '<span class="referenceChip" title="'+safe(name)+'">'+thumb+'<span>'+safe(seedVoice||voice||kindFor().exclusiveFrames?name:src.title)+'</span></span>';
   }).join('');
   if(strip.innerHTML!==html)strip.innerHTML=html;
   strip.hidden=!html;
@@ -277,6 +278,29 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
   else manualSkills=manualSkills.filter(id=>id!==field.value);
   renderDirection();
  };
+ const tools=q('.audioTools');
+ tools.onclick=event=>{
+  const button=event.target.closest('button');
+  if(!button||busy)return;
+  if(button.dataset.sound){
+   const sample=evaEditor.soundTemplate(button.dataset.sound);
+   const insert=(text.value?'\n\n':'')+sample;
+   if(text.value.length+insert.length>text.maxLength)return toast('文字过长，请先精简内容');
+   text.focus({preventScroll:true});
+   text.setRangeText(insert,text.value.length,text.value.length,'end');
+   text.dispatchEvent(new Event('input',{bubbles:true}));
+   text.scrollTop=text.scrollHeight;
+   return;
+  }
+  const field=form.elements.route.value==='suno'?form.elements.musicMode:form.elements.model;
+  if(field.value!==button.dataset.choice){
+   field.value=button.dataset.choice;
+   field.dispatchEvent(new Event('change',{bubbles:true}));
+   summary();
+  }
+  if(button.dataset.choice==='lyrics'){showSettings(true);form.elements.lyrics.focus();}
+ };
+ const voiceDrafts=new Map();
  function renderParams(initial){
   const c=kindFor(),v=initial??c.defaults??(form.elements.route.value==='wan-auto'&&state.eva&&!state.grs?{resolution:'720p'}:{});
   direction.hidden=c.kind!=='video';
@@ -310,9 +334,20 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
    fields.push('<label>同步声音<select name="audio"><option value="true">生成声音</option><option value="false" '+(v.audio===false?'selected':'')+'>静音</option></select></label>');
   }
   if(form.elements.route.value==='edits')fields.push('<label>已有参考图网址（可选）<input type="url" name="imageUrl" placeholder="https://…" value="'+safe(v.imageUrl||'')+'"></label>');
-  if(c.provider==='eva'||c.provider==='compare')fields.push(evaEditor.fields(form.elements.route.value,v,safe,state));
+  if(c.provider==='eva'||c.provider==='compare')fields.push(evaEditor.fields(form.elements.route.value,v,safe,state,edges));
   if(c.provider==='minimax-music')fields.push(musicEditor.fields(v,safe));
   q('.parameters').innerHTML=fields.join('');q('.parameters').hidden=!fields.join('');
+  if(form.elements.route.value==='eva-seed-audio'&&q('.seedFilter'))evaEditor.bindVoiceFilter(form);
+  if(form.elements.route.value==='eva-indextts2'){
+   const current=form.elements.model.value;
+   form.elements.model.onchange=()=>{
+    const next=form.elements.model.value;
+    form.elements.model.value=current;
+    voiceDrafts.set(current,values().config);
+    renderParams(voiceDrafts.get(next)??{route:'eva-indextts2',model:next});
+    if(!q('.editorSettings').hidden)form.elements.model.focus({preventScroll:true});
+   };
+  }
   if(c.klingReferences)form.elements.model.onchange=()=>{
     const duration=form.elements.duration;
     const [min]=c.seconds;
@@ -361,6 +396,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  let previousKind=kindFor().kind;
  form.elements.route.onchange=()=>{
   const kind=kindFor().kind;
+  voiceDrafts.clear();
   if(text.readOnly&&!text.hidden&&!kindFor().defaultPrompt)text.value='';
   if(kind==='video')text.value=videoPrompt(text.value);
   else if(previousKind==='video')text.value=videoPromptBody(text.value);
@@ -403,6 +439,10 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  }
  function summary(){
   const cfg=values().config;
+  const audioTools=evaEditor.audioTools(cfg);
+  if(tools.innerHTML!==audioTools)tools.innerHTML=audioTools;
+  tools.hidden=!audioTools;
+  q('.promptMode').textContent=cfg.route==='eva-indextts2'?'台词':cfg.route==='eva-seed-audio'&&cfg.scenario==='omni-dubbing'?'声音设计':cfg.route==='stitch'?'拼图':'提示词';
   q('.editorModel').textContent=cfg.model==='wan-3.0'?'Wan 3.0':cfg.model;
   q('.editorSummary').textContent=[cfg.ratio==='adaptive'?'自适应画幅':cfg.ratio,cfg.resolution,cfg.duration===-1?'跟随原片':cfg.duration&&cfg.duration+' 秒',edges.length+' 条输入'].filter(Boolean).join(' · ');
   const route=kindFor(),local=route.local;
@@ -462,7 +502,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  function applyField(key,n){
   if(key==='text')text.value=n.text||'';
   if(key==='title')title.value=n.title;
-  if(key==='config'){form.elements.route.value=n.config.route;previousKind=kindFor().kind;renderParams(n.config);}
+  if(key==='config'){voiceDrafts.clear();form.elements.route.value=n.config.route;previousKind=kindFor().kind;renderParams(n.config);}
   if(key==='inputs'){inputUndo.length=inputRedo.length=0;edges=n.inputs.map(edge=>({...edge}));renderInputs();}
  }
  let latest=node;
@@ -505,7 +545,7 @@ export function generatorEditor(node, {state,safe,request,mutate,focusNode,remov
  form.addEventListener('input',event=>{
   q('.editorError').textContent='';
   // The route change handler builds the new fields before reading their values.
-  if(event.target!==form.elements.route)summary();
+  if(event.target!==form.elements.route&&!(event.target===form.elements.model&&form.elements.route.value==='eva-indextts2'))summary();
  });
  form.onsubmit=async event=>{
   event.preventDefault();

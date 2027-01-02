@@ -20,6 +20,7 @@ const paths={
  note:'<path d="M4 4h16v11l-5 5H4zM15 20v-5h5M8 9h8M8 12.5h5"/>',
  image:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/>',
  video:'<rect x="2.5" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+ microphone:'<rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 10.5a7 7 0 0 0 14 0M12 18v3.5M9 21.5h6"/>',
  waveform:'<path d="M3 10v4m4.5-9v14M12 2v20m4.5-15v10M21 9v6"/>',
  audio:'<path d="M9 17V5l11-2v12M9 8l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>',
  upload:'<path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/>',

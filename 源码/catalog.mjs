@@ -50,12 +50,17 @@ export const catalog={
   models:[V9],lines:{[V9]:mjLines[V9]},ratios:mjLines[V9].ratios,res:mjLines[V9].resolutions,image:mjLines[V9].images,
   modelRatios:{[V9]:mjLines[V9].ratios},mjTransports:['tasks'],
   defaults:{model:V9,ratio:'16:9',resolution:'1K',mode:'relax'}},
- suno:{label:'Suno v6 · EVA 音乐生成',title:'Suno 音乐生成',kind:'audio',provider:'eva',models:['suno-v6-music']},
+ suno:{label:'歌曲与纯音乐 · Suno v6 · EVA',title:'歌曲与纯音乐 · Suno',kind:'audio',provider:'eva',models:['suno-v6-music']},
  'suno-extend':{label:'Suno v6 · EVA 音乐续写',title:'Suno 音乐续写',kind:'audio',provider:'eva',models:['suno-v6-music'],audio:1},
  'suno-separate':{label:'Suno v6 · EVA 人声伴奏分离',title:'人声伴奏分离',kind:'audio',provider:'eva',models:['suno-v6-music'],audio:1,noPrompt:true},
  'eva-music':{label:'MiniMax Music 3 · EVA',title:'MiniMax 音乐生成',kind:'audio',provider:'eva',models:['minimax-music-3']},
  music:{retired:true,label:'MiniMax · 官方音乐生成',kind:'audio',provider:'minimax-music',models:['music-3.0','music-2.6']},
- 'eva-indextts2':{label:'IndexTTS2 · EVA 克隆配音',title:'IndexTTS2 克隆配音',kind:'audio',provider:'eva',models:['indextts2-v1'],audio:2},
+ // Keep the original route key for saved boards. The model selects the voice-cloning provider.
+ 'eva-indextts2':{label:'人声克隆 · EVA',title:'人声克隆',kind:'audio',provider:'eva',audio:2,
+   models:['indextts2-v1',eva.mimoModel],lines:{
+    'indextts2-v1':{label:'IndexTTS2 · 默认'},[eva.mimoModel]:{label:'MiMo v2.5 · 备选'}}},
+ 'eva-seed-audio':{label:'后期声音 · Seed Audio 1.5 · EVA',title:'后期声音 · Seed Audio 1.5',kind:'audio',provider:'eva',
+   models:['seed-audio-1.5'],defaults:{scenario:'omni-dubbing'},audio:6,image:1,video:1},
  speech:{label:'本机配音 · 普通话',kind:'audio',local:true,models:['系统语音 · 婷婷']},
  chat:{...text,label:'Chat Completions · 对话',models:['gemini-3.1-pro']},
  'eva-responses':{label:'GPT-6.2 Sol · EVA 纯文本',kind:'note',provider:'eva',models:['gpt-6.2-sol']},
@@ -109,7 +114,7 @@ export function config(d={}, {newNode=false}={}) {
   if(Array.isArray(cfg.cinemaSkill))cfg.cinemaSkill=[...new Set(cfg.cinemaSkill)];
  }
  if(route==='stitch')Object.assign(cfg,stitchOptions(d));
- if(c.provider==='eva')Object.assign(cfg,eva.settings({...d,model}));
+ if(c.provider==='eva')Object.assign(cfg,eva.settings({...(route==='eva-seed-audio'?defaults:null),...d,model}));
  if(route==='music')Object.assign(cfg,musicConfig(d));
  if(route==='happywan'){
   cfg.taskType=d.taskType??'auto';cfg.audio=d.audio??true;
@@ -154,7 +159,7 @@ export function validateInputs(cfg,refs,submit=false){
   counts[role]=(counts[role]||0)+1;
   if(counts[role]>(frame?1:c[role]))throw Error('当前接口的 '+role+' 输入已达上限');
   if(role==='video'&&!upstream&&!node.file.endsWith('.mp4')){
-   if(!['happywan','eva-magi'].includes(cfg.route))throw Error('参考视频须为 MP4');
+   if(!['happywan','eva-magi','eva-seed-audio'].includes(cfg.route))throw Error('参考视频须为 MP4');
    if(!node.file.endsWith('.mov'))throw Error(c.label+' 参考视频须为 MP4 或 MOV');
   }
  }

@@ -4,6 +4,7 @@ import {klingFramePrompt,klingPairPrompt,defaultFramePrompt,composeVideoPrompt} 
 import {compared,evaVideo,videoQuote,videoIssue} from './video-rates.js';
 import {museIssue} from './muse.js';
 import {videoPromptBody} from './video-prompt.js';
+import {seedVoices,seedModes,seedLimit,defaultVoiceName,seedInputIssue,seedPromptIssue} from './seed-audio.js';
 // EVA shares the same node editor, inputs and saved recipes in the two clients.
 // Read the output snapshot, never the parent generator's current model.
 export function mjTaskCaption(n){
@@ -16,7 +17,15 @@ export function mjTaskCaption(n){
  if(n.status==='failed'&&/\[upstream\]/i.test(n.error||''))return 'EVA 上游失败 · 查看详情';
  return '';
 }
-const songModes={instrumental:'纯音乐',auto:'歌曲 · 自动作词',lyrics:'歌曲 · 自填歌词'};
+const songModes={instrumental:'独立纯音乐',auto:'人声歌曲 · 自动作词',lyrics:'人声歌曲 · 自填歌词'};
+// Templates are editable text. Only an explicit click inserts one into the draft.
+const soundTemplates={
+ '环境声':'只生成环境声。近处雨滴断续敲窗，远处车声从左向右掠过，室内保持安静。不要对白和音乐。',
+ '动作拟音':'只生成动作音效。脚跟触地先闷后脆，衣料随转身摩擦，手掌按住木桌时发出短促的轻响。不要对白和音乐。',
+ '画面配乐':'只生成原创器乐配乐。开场用低音弦乐铺底，动作加快时加入轻打击乐，转场前收住，留出对白空间。无人声和音效。',
+ '综合声音':'环境声保持在远处，动作声贴近画面，器乐配乐轻铺在下方。每次动作接触时突出拟音，配乐随之减弱。留出对白空间，不生成说话声。',
+ '时间轴':'[0.0s:6.0s] 风声低而持续。\n[1.0s:2.5s] 两下脚步由远及近。\n[3.0s:3.5s] 门锁咔哒一声。\n[3.5s:6.0s] 房门缓慢推开，风声变近。'
+};
 function canStyle(n){
  return n.kind==='image'&&n.file&&n.status==='ready'&&n.config?.route==='midjourney'&&n.remote&&Number.isInteger(n.evaIndex);
 }
@@ -25,13 +34,59 @@ function styleName(style,state){
  return state.nodes.find(n=>n.id===style.sref.slice(6))?.title||'原图不可用';
 }
 export const evaEditor={
- fields(route,v,safe,state){
+ audioTools(cfg){
+  if(cfg.route==='eva-seed-audio'&&cfg.scenario==='omni-dubbing')
+   return '<span>插入示例</span>'+Object.keys(soundTemplates).map(label=>'<button type="button" data-sound="'+label+'">'+label+'</button>').join('');
+  const clone=cfg.route==='eva-indextts2';
+  if(!clone&&cfg.route!=='suno')return '';
+  const options=clone?{'indextts2-v1':'IndexTTS2 · 默认','mimo-v2.5-audio':'MiMo v2.5 · 备选'}:songModes;
+  const value=clone?cfg.model:cfg.musicMode;
+  return '<span>'+(clone?'克隆线路':'音乐类型')+'</span>'+Object.entries(options).map(([key,name])=>
+    '<button type="button" data-choice="'+key+'" aria-pressed="'+(key===value)+'">'+name+'</button>').join('');
+ },
+ soundTemplate(name){return Object.hasOwn(soundTemplates,name)?soundTemplates[name]:'';},
+ bindVoiceFilter(form){
+  const filter=form.querySelector('.seedFilter'),picker=form.elements.voiceId;
+  const groups=[...picker.querySelectorAll('optgroup')].map(group=>[group,[...group.children]]);
+  filter.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();picker.focus();}};
+  filter.oninput=()=>{
+   const term=filter.value.trim().toLowerCase(),selected=picker.value;
+   let count=0;
+   for(const [group,options] of groups){
+    const visible=options.filter(o=>{
+     const match=(group.label+o.textContent+o.value).toLowerCase().includes(term);
+     if(match)count++;
+     return match||o.value===selected;
+    });
+    group.replaceChildren(...visible);
+    if(visible.length)picker.append(group);else group.remove();
+   }
+   picker.value=selected;
+   form.querySelector('.seedCount').textContent=term?'匹配 '+count+' 个':'共 '+count+' 个';
+  };
+  filter.oninput();
+ },
+ fields(route,v,safe,state,edges=[]){
   const select=(name,label,options,selected=v[name])=>'<label>'+label+'<select name="'+name+'">'+
     Object.entries(options).map(([key,value])=>'<option value="'+key+'" '+(key===selected?'selected':'')+'>'+value+'</option>').join('')+'</select></label>';
   const number=(name,label,min,max,def,step=1)=>'<label>'+label+'<input name="'+name+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+safe(String(v[name]??def))+'" '+(def===''?'placeholder="随机"':'required')+'></label>';
   const title='<label>曲名（可选）<input name="songTitle" maxlength="100" value="'+safe(v.songTitle||'')+'"></label>';
+  if(route==='eva-seed-audio'){
+   // Older reading/voice recipes keep their original controls and provider payload.
+   const scenario=v.scenario??'omni-dubbing';
+   if(scenario==='omni-dubbing'&&!v.voiceId)return '<input type="hidden" name="scenario" value="omni-dubbing"><input type="hidden" name="voiceId" value=""><p class="videoPrice seedHelp"></p>';
+   const groups=Object.entries(seedVoices).map(([group,list])=>'<optgroup label="'+safe(group)+'">'+
+    list.map(([id,label])=>'<option value="'+id+'" '+(id===v.voiceId?'selected':'')+'>'+safe(label)+'</option>').join('')+'</optgroup>').join('');
+   return select('scenario','声音模式',seedModes,scenario)+
+    '<label>筛选音色<input type="search" class="seedFilter" autocomplete="off" placeholder="名称、性别、风格"></label>'+
+    '<label class="seedPicker"><span>音色 · <span class="seedCount"></span></span><select name="voiceId"><option value="">自动匹配</option>'+groups+'</select></label>'+
+    '<p class="videoPrice seedHelp"></p>';
+  }
   if(route==='eva-indextts2'){
    const levels=['高兴','愤怒','悲伤','恐惧','厌恶','低落','惊讶','平静'];
+   if(v.model==='mimo-v2.5-audio')return number('maxSeconds','时长上限（秒）',1,3600,30)+
+    '<label class="cloneStyle">表演指导（可选，不朗读）<input name="style" maxlength="1000" placeholder="压低声音，语速放慢，句尾稍停" value="'+safe(v.style??'')+'"></label>'+
+    '<p class="videoPrice">接入一段已获授权的音色录音。表演指导控制语气和节奏。EVA 按时长上限预扣，按实际输出结算，¥0.002/秒。输出 WAV。</p>';
    return number('maxSeconds','时长上限（秒）',1,120,30)+
     select('emotionMode','情绪方式',{reference:'跟随录音',vector:'八维手调'},v.emotionMode||'reference')+
     '<div class="voiceLevels" hidden>'+levels.map((label,i)=>number('mood'+i,label,0,1.4,v.emotion?.[i]??0,0.01)).join('')+'</div>'+
@@ -69,6 +124,7 @@ export const evaEditor={
  normalize(cfg,route){
   if(cfg.route==='eva-indextts2'){
    cfg.maxSeconds=Number(cfg.maxSeconds);
+   if(cfg.model==='mimo-v2.5-audio')return;
    const values=Array.from({length:8},(_,i)=>{const v=Number(cfg['mood'+i]);delete cfg['mood'+i];return v;});
    if(cfg.emotionMode==='vector')cfg.emotion=values;
    return;
@@ -273,8 +329,44 @@ export const evaEditor={
     if(prompt.length>line.limit){help='提示词超过 '+line.limit+' 个 UTF-16 单元，请缩短。';ready=false;}
     if(!prompt)ready=false;
    }
+  }else if(cfg.route==='eva-seed-audio'){
+   const reading=cfg.scenario==='text-reading',video=edges.some(e=>e.role==='video');
+   form.querySelector('.editorModel').textContent=(reading?'朗读':'后期声音')+' · Seed Audio 1.5';
+   const lines=edges.filter(e=>e.role==='prompt').map(e=>state.nodes.find(n=>n.id===e.source)?.text);
+   const count=Array.from([...lines,text.value].filter(Boolean).join('\n\n').trim()).length;
+   const samples=edges.filter(e=>e.role==='audio').length;
+   const picker=fields.voiceId.options;
+   if(picker)picker[0].textContent=reading?'默认 · '+defaultVoiceName:samples?'自动匹配参考录音':'自动匹配';
+   text.placeholder=reading?'输入要朗读的台词，或接入便签。':video?
+    '描述画面中需要发声的动作、环境和配乐转折。例如，窗户关上的一刻，街上的车声突然变闷。':
+    '描述场景、动作声或配乐。可连接一段视频按画面设计声音，也可以直接填写时间轴。';
+   form.querySelector('.seedHelp').textContent=(reading?'只读文字，最多 300 字。':'按画面或文字合成一条音轨，最多 10000 字。可接 1 张图片，或最多 6 条音频和 1 条视频。仅在生成时上传有权使用的素材。')+
+    '按输出时长向上取整到秒，无视频 ¥0.015/秒，含视频 ¥0.065/秒。';
+   help=seedInputIssue(cfg,edges)||seedPromptIssue(cfg.scenario,count);
+   ready=!help;
+   if(!reading&&!seedInputIssue(cfg,edges)){
+    if(samples)help='参考录音按 @音频1、@音频2 的顺序引用。'+(cfg.voiceId?'当前保留了预设音色。':'');
+    else if(video)help='模型会读取参考画面。描述动作和声音的对应关系，生成单独的音轨。';
+    else help='可接视频，也可直接描述声音。示例会追加到文末，时间和内容均可改写。';
+   }
+   const voice=picker&&(reading||cfg.voiceId)?' · '+fields.voiceId.selectedOptions[0].textContent.replace(/^默认 · /,'').split(' · ')[0]:'';
+   summary.textContent=(video?'含视频 ¥0.065/秒':'¥0.015/秒')+' · '+seedModes[cfg.scenario]+voice+' · '+count+'/'+seedLimit(cfg.scenario)+' 字';
+   btn.textContent=reading?'生成配音 ↗':'生成音轨 ↗';
+  }else if(cfg.route==='eva-indextts2'&&cfg.model==='mimo-v2.5-audio'){
+   form.querySelector('.editorModel').textContent='人声克隆 · MiMo v2.5';
+   text.placeholder='只输入角色台词。在「参数」的表演指导中填写语气、语速或停顿。';
+   const samples=edges.filter(e=>e.role==='audio').length;
+   const notes=edges.filter(e=>e.role==='prompt').map(e=>state.nodes.find(n=>n.id===e.source)?.text);
+   const script=[...notes,text.value].filter(Boolean).join('\n\n').trim();
+   help=!samples?'请接入一段授权的音色录音':samples>1?'MiMo 只接一段录音，请断开情绪参考或选回 IndexTTS2':
+    !script?'请填写台词或接入便签':new TextEncoder().encode(script).length>131072?'MiMo 台词含便签超过 128 KiB，请分段':
+    !Number.isInteger(cfg.maxSeconds)||cfg.maxSeconds<1||cfg.maxSeconds>3600?'时长上限应为 1–3600 秒':'';
+   ready=!help;
+   summary.textContent='¥0.002/秒 · '+(help||('上限 '+cfg.maxSeconds+' 秒 · '+Array.from(script).length+' 字'));
+   if(!help)help='生成时向 EVA 上传授权录音。表演指导单独提交，输出 WAV。';
+   btn.textContent='生成配音 ↗';
   }else if(cfg.route==='eva-indextts2'){
-   form.querySelector('.editorModel').textContent='IndexTTS2 · EVA 克隆配音';
+   form.querySelector('.editorModel').textContent='人声克隆 · IndexTTS2';
    const vector=cfg.emotionMode==='vector',levels=form.querySelector('.voiceLevels');
    levels.hidden=!vector;
    for(const field of levels.querySelectorAll('input'))field.disabled=!vector;
@@ -302,10 +394,16 @@ export const evaEditor={
    btn.textContent='生成音乐 ↗';
    ready=!!text.value.trim()||edges.some(e=>e.role==='prompt');
   }else if(cfg.route==='suno'){
+   form.querySelector('.editorModel').textContent='歌曲与纯音乐 · Suno v6';
    form.querySelector('.musicLyrics').hidden=cfg.musicMode!=='lyrics';
    text.maxLength=cfg.musicMode==='auto'?3000:1000;
    text.placeholder=cfg.musicMode==='auto'?'描述歌曲的主题、情绪和曲风，Suno 会自动作词。':'描述曲风、情绪、速度和配器，或连接文本节点。';
+   const notes=edges.filter(e=>e.role==='prompt').map(e=>state.nodes.find(n=>n.id===e.source)?.text);
+   const count=Array.from([...notes,text.value].filter(Boolean).join('\n\n').trim()).length;
    if(cfg.musicMode==='lyrics'&&!cfg.lyrics.trim())help='请在「参数」中填写歌词。';
+   else if(!count)help=cfg.musicMode==='auto'?'请填写歌曲主题和曲风，或接入便签。':'请填写曲风描述，或接入便签。';
+   else if(count>text.maxLength)help='描述含便签最多 '+text.maxLength+' 字，请缩短后生成。';
+   ready=!help;
    summary.textContent='约 ¥1.50 / 批 · '+songModes[cfg.musicMode]+' · '+edges.length+' 条输入';
    btn.textContent='生成音乐 ↗';
   }else{

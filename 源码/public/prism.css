@@ -135,6 +135,16 @@ header{border-color:#20242b}
 #nodeComposer .editorSettings>.row:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #nodeComposer .parameters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:8px}
 #nodeComposer .parameters>label{min-width:0}
+#nodeComposer .parameters>.seedPicker{grid-column:span 2}
+#nodeComposer .parameters:has(.seedPicker){grid-template-columns:repeat(2,minmax(0,1fr))}
+#nodeComposer .parameters>.seedHelp,#nodeComposer .parameters>.cloneStyle{grid-column:1/-1}
+#nodeComposer .audioTools:not([hidden]){display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:1px 0 3px}
+#nodeComposer .audioTools span{font-size:12px;color:var(--ui-muted,#adb8cb);margin-right:3px}
+#nodeComposer .audioTools button{color:inherit;font-size:12px;line-height:18px;padding:4px 9px;min-height:28px;border-radius:8px;border:1px solid #8394ac55;background:#8394ac12}
+#nodeComposer .audioTools button:hover{border-color:#7fabeb;background:#699ce224}
+#nodeComposer .audioTools button[aria-pressed=true]{color:#def;border-color:#679de8;background:#1b3b63}
+#createMenu :is(#createAudio,#createMusic) [data-create]:not([hidden])~:is([data-create="suno-separate"],[data-create="suno-extend"]){margin-top:8px;position:relative}
+#createMenu :is(#createAudio,#createMusic) [data-create]:not([hidden])~:is([data-create="suno-separate"],[data-create="suno-extend"])::before{content:"";position:absolute;top:-4px;left:8px;right:8px;border-top:1px solid #8394ac45}
 #nodeComposer .parameters>label:has(input[type=url]),#nodeComposer .parameters>.musicLyrics{grid-column:1/-1}
 #nodeComposer .musicLyrics textarea{min-height:125px;resize:vertical;font-size:15px;line-height:1.65}
 #nodeComposer .edgeList{padding:8px;gap:6px}

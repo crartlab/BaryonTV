@@ -70,3 +70,48 @@ test('IndexTTS2 仅使用模拟接口，上传顺序、去重、轮询、失败�
  assert.equal((await ev.saveResult(done.results[0],'audio',dir)).kind,'audio');
  await assert.rejects(ev.query(n),/无效样本/);assert.equal(paid,1);
 });
+
+test('人声克隆选 MiMo 时仅接单段授权音色，区分台词与表演指导',()=>{
+ const model='mimo-v2.5-audio';
+ const mimo=config({...cfg,model,style:'放慢语速',maxSeconds:3600});
+ assert.deepEqual(mimo,{route:'eva-indextts2',model,maxSeconds:3600,style:'放慢语速'});
+ assert.equal(config({route:mimo.route},{newNode:true}).model,'indextts2-v1');
+ assert.throws(()=>config({...mimo,maxSeconds:3601}),/3600/);
+ assert.throws(()=>validateInputs(mimo,[],true),/录音/);
+ assert.throws(()=>validateInputs(mimo,refs,true),/MiMo/);
+ validateInputs(mimo,refs.slice(0,1),true);
+ assert.deepEqual(eva.preflight(mimo,'  开门。 '),{model,mode:'voice_clone',style:'放慢语速',format:'wav',maximum_seconds:3600,text:'开门。'});
+ assert.throws(()=>eva.preflight(mimo,'问'.repeat(45000)),/128 KiB/);
+ assert.deepEqual(config({...mimo,model:'indextts2-v1',maxSeconds:30}),cfg);
+});
+test('MiMo 仅向所选线路提交一次，音色取临时地址，结果按原任务回收',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'mimo-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ await writeFile(join(dir,refs[0].node.file),'sample');
+ process.env.EVA_API_KEY='offline-fixture';
+ const ev=await import('../源码/eva.mjs?mimo-fixture');
+ let submitted=0,fail=false;
+ t.mock.method(globalThis,'fetch',async(input,init)=>{
+  const url=new URL(input),p=url.pathname;
+  assert.equal(url.origin,'https://api.eveapis.com');
+  if(p==='/v1/video/uploads')return Response.json({upload:{id:'voice'},chunk_size:1024});
+  if(p.includes('/chunks/'))return new Response('');
+  if(p.endsWith('/complete'))return Response.json({url:'https://media.eveapis.com/in.wav'});
+  if(p==='/v1/audio/mimo'){
+   submitted++;
+   assert.equal(init.headers['Idempotency-Key'],'job-mimo');
+   assert.deepEqual(JSON.parse(init.body),{model:'mimo-v2.5-audio',mode:'voice_clone',format:'wav',maximum_seconds:30,text:'开门。',sample_url:'https://media.eveapis.com/in.wav'});
+   return Response.json({task_id:'task_clone',status:'NOT_START'});
+  }
+  assert.equal(p,'/senjix/v1/jobs/task_clone');
+  return Response.json(fail?{status:'FAILURE',fail_reason:'无效音色'}:{status:'SUCCESS',artifacts:[{key:'audio',content_url:'/speech.wav'}]});
+ });
+ const n={config:config({route:cfg.route,model:'mimo-v2.5-audio'}),kind:'audio',runKey:'job-mimo',text:'开门。'};
+ await assert.rejects(ev.submit(n,refs,dir,null,()=>{}),/MiMo/);
+ n.remote=(await ev.submit(n,refs.slice(0,1),dir,null,()=>{})).id;
+ assert(!JSON.stringify(n).includes('in.wav'));
+ assert.equal((await ev.query(n)).results[0].url,'/speech.wav');
+ fail=true;
+ await assert.rejects(ev.query(n),/无效音色/);
+ assert.equal(submitted,1);
+});

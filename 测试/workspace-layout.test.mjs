@@ -244,7 +244,7 @@ test('添加节点入口分为四类，快捷工具与素材各自保留单层�
  const panels=html.split('<div id="create');
  const root=panels.shift();
  assert.deepEqual(routes(root),['note','stitch','desk','upload','openAudio','paste']);
- assert.deepEqual(panels.map(routes),[['banana','eva-banana','midjourney','banana-upscale'],['eva-happywan','grs-happywan','muse','kling','eva-magi','wan-auto','h3-auto'],['eva-indextts2','suno-separate'],['suno','suno-extend','eva-music']]);
+ assert.deepEqual(panels.map(routes),[['banana','eva-banana','midjourney','banana-upscale'],['eva-happywan','grs-happywan','muse','kling','eva-magi','wan-auto','h3-auto'],['eva-indextts2','eva-seed-audio','suno-separate'],['suno','suno-extend','eva-music']]);
  for(const panel of panels)assert.ok(root.includes('aria-controls="create'+panel.split('"')[0]+'"'));
 });
 
